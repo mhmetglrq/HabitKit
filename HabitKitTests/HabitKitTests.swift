@@ -14,56 +14,56 @@ import Testing
 struct HabitKitTests {
 
     @Test("Saved habit can be fetched back")
-    func savedHabitCanBeFetched()  throws {
+    func savedHabitCanBeFetched() async  throws {
         let container = AppContainer(inMemory: true)
         let repo = container.habitRepository
         
-        try repo.saveHabit(Habit(name: "Running",  icon: "figure.run", color: .green))
-        let habits = try repo.fetchHabits()
+        try await repo.saveHabit(Habit(name: "Running",  icon: "figure.run", color: .green))
+        let habits = try await repo.fetchHabits()
         
         #expect(habits.count == 1)
         #expect(habits.first?.name == "Running")
     }
 
     @Test("Saving an existing habit updates it instead of duplicating")
-    func savingExistingHabitUpdatesIt() throws {
+    func savingExistingHabitUpdatesIt()  async throws {
         let container = AppContainer(inMemory: true)
         let repo = container.habitRepository
         
         var habit = Habit(name: "Reading", icon: "book.fill", color: .orange)
-        try repo.saveHabit(habit)
+        try await repo.saveHabit(habit)
         
         habit.name = "Reading 20 pages"
-        try repo.saveHabit(habit)
+        try await repo.saveHabit(habit)
         
-        let habits = try repo.fetchHabits()
+        let habits = try await repo.fetchHabits()
         
         #expect(habits.count == 1)
         #expect(habits.first?.name == "Reading 20 pages")
     }
     
     @Test("Toggling twice removes the completion")
-    func togglingTwiceRemoveCompletion() throws {
+    func togglingTwiceRemoveCompletion() async throws {
         let container = AppContainer(inMemory: true)
         let repo = container.habitRepository
         let habit = Habit(name: "Reading", icon: "book.fill", color: .orange)
-        try repo.saveHabit(habit)
+        try await repo.saveHabit(habit)
         
-        try repo.toggleCompletion(id: habit.id, on: .now)
-        #expect(try repo.fetchHabits().first?.isCompleted(on: .now) == true)
+        try await repo.toggleCompletion(id: habit.id, on: .now)
+        #expect(try await repo.fetchHabits().first?.isCompleted(on: .now) == true)
         
-        try repo.toggleCompletion(id: habit.id, on: .now)
-        #expect(try repo.fetchHabits().first?.isCompleted(on: .now) == false)
+        try await repo.toggleCompletion(id: habit.id, on: .now)
+        #expect(try await repo.fetchHabits().first?.isCompleted(on: .now) == false)
     }
     
     @Test("Delete habit is no longer returned")
-    func deleteHabitIsRemoved() throws {
+    func deleteHabitIsRemoved() async throws {
         let container = AppContainer(inMemory: true)
         let repo = container.habitRepository
         let habit = Habit(name: "Reading", icon: "book.fill", color: .orange)
         
-        try repo.deleteHabit(id: habit.id)
-        #expect(repo.fetchHabits().isEmpty)
+        try await repo.deleteHabit(id: habit.id)
+        #expect(await repo.fetchHabits().isEmpty)
     }
 }
 

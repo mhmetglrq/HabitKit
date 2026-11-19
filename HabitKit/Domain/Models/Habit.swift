@@ -46,4 +46,13 @@ nonisolated struct Habit: Identifiable, Hashable, Sendable {
         
         return streak
     }
+    
+    mutating func toggleCompletion(on date: Date, calendar: Calendar = .current){
+        let day = calendar.startOfDay(for: date)
+        if completions.contains(day) {
+            completions.remove(day)
+        } else {
+            completions.insert(day)
+        }
+    }
 }

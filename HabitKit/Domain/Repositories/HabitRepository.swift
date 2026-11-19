@@ -10,11 +10,11 @@ import Foundation
 
 @MainActor
 protocol HabitRepository {
-    func fetchHabits() throws -> [Habit]
+    func fetchHabits() async throws -> [Habit]
     
-    func saveHabit(_ habit: Habit) throws
+    func saveHabit(_ habit: Habit) async throws
     
-    func deleteHabit(id: UUID) throws
+    func deleteHabit(id: UUID) async throws
     
-    func toggleCompletion(id: UUID, on date: Date) throws
+    func toggleCompletion(id: UUID, on date: Date) async throws
 }

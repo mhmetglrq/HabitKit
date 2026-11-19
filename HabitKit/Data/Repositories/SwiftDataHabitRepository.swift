@@ -19,7 +19,7 @@ final class SwiftDataHabitRepository: HabitRepository {
         self.calendar = calendar
     }
     
-    func fetchHabits() throws -> [Habit] {
+    func fetchHabits() async throws -> [Habit] {
         let descriptor = FetchDescriptor<HabitEntity>(
             sortBy: [SortDescriptor(\.createdAt)]
         )
@@ -27,7 +27,7 @@ final class SwiftDataHabitRepository: HabitRepository {
         return try context.fetch(descriptor).map{ $0.toDomain() }
     }
     
-    func saveHabit(_ habit: Habit) throws {
+    func saveHabit(_ habit: Habit) async throws {
         if let entity = try entity(id: habit.id) {
             entity.update(from:habit)
         } else {
@@ -37,13 +37,13 @@ final class SwiftDataHabitRepository: HabitRepository {
         try context.save()
     }
     
-    func deleteHabit(id: UUID) throws {
+    func deleteHabit(id: UUID) async throws {
         guard let entity = try entity(id: id) else { return }
         context.delete(entity)
         try context.save()
     }
     
-    func toggleCompletion(id: UUID, on date: Date) throws {
+    func toggleCompletion(id: UUID, on date: Date) async throws {
         guard let entity = try entity(id: id ) else { return }
         
         let day = calendar.startOfDay(for: date)
