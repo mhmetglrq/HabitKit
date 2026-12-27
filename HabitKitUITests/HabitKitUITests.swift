@@ -54,14 +54,20 @@ final class HabitKitUITests: XCTestCase {
     }
 
     @MainActor
-    func testAddIsDisabledAtFreeLimit() throws {
+    func testPaywallShowsAtFreeLimit() throws {
         let app = launchApp()
         for name in ["Running", "Reading", "Water"] {
             addHabit(named: name, in: app)
         }
 
-        XCTAssertFalse(app.navigationBars.buttons["Add Habit"].isEnabled)
-        attachScreenshot("Free limit reached")
+        app.navigationBars.buttons["Add Habit"].tap()
+        XCTAssertTrue(app.staticTexts["Upgrade to Pro"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Upgrade (coming soon)"].isEnabled)
+        attachScreenshot("Paywall at free limit")
+
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(app.staticTexts["Life Grid"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.textFields["Name"].exists)
     }
 
     @MainActor

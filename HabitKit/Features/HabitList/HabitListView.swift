@@ -8,6 +8,7 @@ import SwiftUI
 struct HabitListView: View {
     @State private var viewModel: HabitListViewModel
     @State private var isShowingForm = false
+    @State private var isShowingPaywall = false
     @State private var path: [Habit] = []
 
     @Environment(ViewModelFactory.self) private var factory
@@ -34,6 +35,9 @@ struct HabitListView: View {
         }
         .sheet(isPresented: $isShowingForm, onDismiss: reload) {
             HabitFormView(viewModel: factory.makeFormViewModel(mode: .create))
+        }
+        .sheet(isPresented: $isShowingPaywall) {
+            PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
         }
         .task { await viewModel.load() }
         // NEDEN? Uygulama arka plandayken gün değişmiş ya da veri başka yerden değişmiş olabilir.
@@ -112,8 +116,9 @@ struct HabitListView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
+            // NEDEN disabled değil? Pasif bir buton neden çalışmadığını anlatmaz;
+            // limitteyken dokunmak paywall'u açıp sebebini gösteriyor.
             Button("Add Habit", systemImage: "plus", action: addTapped)
-                .disabled(!viewModel.canAddHabit)
         }
     }
 
@@ -125,7 +130,11 @@ struct HabitListView: View {
     }
 
     private func addTapped() {
-        isShowingForm = true
+        if viewModel.canAddHabit {
+            isShowingForm = true
+        } else {
+            isShowingPaywall = true
+        }
     }
 
     private func reload() {

@@ -7,6 +7,7 @@ import SwiftUI
 
 struct HabitFormView: View {
     @State private var viewModel: HabitFormViewModel
+    @State private var isShowingPaywall = false
     @Environment(\.dismiss) private var dismiss
 
     init(viewModel: HabitFormViewModel) {
@@ -56,6 +57,14 @@ struct HabitFormView: View {
                     }
                     .disabled(!viewModel.canSave)
                 }
+            }
+            // Liste eski olabilir (ör. başka bir yerden eklenmiş alışkanlık); limit
+            // kaydetme anında aşılırsa da kullanıcı sebebini paywall'da görsün.
+            .onChange(of: viewModel.limitReached) { _, reached in
+                if reached { isShowingPaywall = true }
+            }
+            .sheet(isPresented: $isShowingPaywall) {
+                PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
             }
             // NEDEN? Kaydetme sürerken sheet'i aşağı çekip kapatmak yarım kayıt bırakabilir.
             .interactiveDismissDisabled(viewModel.isSaving)
