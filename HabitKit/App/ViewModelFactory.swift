@@ -14,10 +14,18 @@ import Observation
 final class ViewModelFactory {
     @ObservationIgnored private let repository: HabitRepository
     @ObservationIgnored private let addHabitUseCase: AddHabitUseCase
+    @ObservationIgnored private let suggestionService: HabitSuggestionService?
 
-    init(repository: HabitRepository, entitlements: EntitlementService) {
+    init(repository: HabitRepository, entitlements: EntitlementService,
+         suggestionService: HabitSuggestionService?) {
         self.repository = repository
         self.addHabitUseCase = AddHabitUseCase(repository: repository, entitlements: entitlements)
+        self.suggestionService = suggestionService
+    }
+
+    /// Sunucu adresi yapılandırılmamışsa öneri girişleri hiç gösterilmez.
+    var isSuggestionsAvailable: Bool {
+        suggestionService != nil
     }
 
     func makeHabitListViewModel() -> HabitListViewModel {
@@ -30,5 +38,9 @@ final class ViewModelFactory {
 
     func makeDetailViewModel(habit: Habit) -> HabitDetailViewModel {
         HabitDetailViewModel(habit: habit, repository: repository)
+    }
+
+    func makeSuggestionsViewModel() -> SuggestionsViewModel? {
+        suggestionService.map { SuggestionsViewModel(service: $0, addHabitUseCase: addHabitUseCase) }
     }
 }

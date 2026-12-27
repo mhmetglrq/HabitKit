@@ -17,5 +17,13 @@ extension AppContainer {
         try? context.save()
         return container
     }
+
+    /// Sahte servisle öneri ekranı; preview'ların repository'ye dokunmasına gerek kalmasın.
+    func previewSuggestionsViewModel(service: HabitSuggestionService? = nil) -> SuggestionsViewModel {
+        SuggestionsViewModel(
+            service: service ?? FakeHabitSuggestionService(delay: .seconds(1)),
+            addHabitUseCase: AddHabitUseCase(repository: habitRepository, entitlements: entitlementService)
+        )
+    }
 }
 #endif

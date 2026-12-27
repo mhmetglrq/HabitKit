@@ -101,4 +101,27 @@ final class HabitKitUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["No habits yet"].waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testSuggestionsShowReasonAndAddHabit() throws {
+        // -ui-testing ile uygulama sahte öneri servisini kullanıyor; backend gerekmiyor.
+        let app = launchApp()
+        app.buttons["Get AI Suggestions"].tap()
+
+        let goal = app.textFields.firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: 3))
+        goal.tap()
+        goal.typeText("sleep better")
+
+        app.buttons["Get Suggestions"].tap()
+        XCTAssertTrue(app.staticTexts["Light movement after meals helps digestion and sleep."]
+            .waitForExistence(timeout: 5))
+        attachScreenshot("Suggestions with reasons")
+
+        app.buttons["Add Evening walk"].tap()
+        XCTAssertTrue(app.buttons["Added Evening walk"].waitForExistence(timeout: 3))
+
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["Evening walk"].waitForExistence(timeout: 5))
+    }
 }

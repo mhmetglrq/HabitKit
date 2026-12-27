@@ -9,6 +9,7 @@ struct HabitListView: View {
     @State private var viewModel: HabitListViewModel
     @State private var isShowingForm = false
     @State private var isShowingPaywall = false
+    @State private var isShowingSuggestions = false
     @State private var path: [Habit] = []
 
     @Environment(ViewModelFactory.self) private var factory
@@ -38,6 +39,12 @@ struct HabitListView: View {
         }
         .sheet(isPresented: $isShowingPaywall) {
             PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
+        }
+        // Önerilerden eklenen alışkanlıklar listeye yansısın diye kapanınca yenilenir.
+        .sheet(isPresented: $isShowingSuggestions, onDismiss: reload) {
+            if let suggestionsViewModel = factory.makeSuggestionsViewModel() {
+                SuggestionsView(viewModel: suggestionsViewModel)
+            }
         }
         .task { await viewModel.load() }
         // NEDEN? Uygulama arka plandayken gün değişmiş ya da veri başka yerden değişmiş olabilir.
@@ -77,8 +84,15 @@ struct HabitListView: View {
             } description: {
                 Text("Add your first habit and start filling your grid.")
             } actions: {
-                Button("Add Habit", action: addTapped)
-                    .buttonStyle(.borderedProminent)
+                VStack(spacing: 12) {
+                    Button("Add Habit", action: addTapped)
+                        .buttonStyle(.borderedProminent)
+                    if factory.isSuggestionsAvailable {
+                        Button("Get AI Suggestions", systemImage: "sparkles") {
+                            isShowingSuggestions = true
+                        }
+                    }
+                }
             }
         } else {
             habitList
@@ -115,6 +129,13 @@ struct HabitListView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
+        if factory.isSuggestionsAvailable {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Suggestions", systemImage: "sparkles") {
+                    isShowingSuggestions = true
+                }
+            }
+        }
         ToolbarItem(placement: .primaryAction) {
             // NEDEN disabled değil? Pasif bir buton neden çalışmadığını anlatmaz;
             // limitteyken dokunmak paywall'u açıp sebebini gösteriyor.
