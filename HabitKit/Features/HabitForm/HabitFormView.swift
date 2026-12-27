@@ -157,6 +157,9 @@ struct HabitFormView: View {
     }
 }
 
+// NEDEN #if DEBUG? Preview verisi (AppContainer.preview, Habit.previewList) sadece
+// Debug derlemesinde var; Release derlemesi bunlar olmadan da derlenmeli.
+#if DEBUG
 #Preview("Create") {
     let container = AppContainer.preview()
     HabitFormView(viewModel: container.viewModelFactory.makeFormViewModel(mode: .create))
@@ -166,3 +169,4 @@ struct HabitFormView: View {
     let container = AppContainer.preview()
     HabitFormView(viewModel: container.viewModelFactory.makeFormViewModel(mode: .edit(.previewList[0])))
 }
+#endif

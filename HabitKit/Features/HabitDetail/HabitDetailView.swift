@@ -177,6 +177,9 @@ private struct StatTile: View {
     }
 }
 
+// NEDEN #if DEBUG? Preview verisi (AppContainer.preview, Habit.previewList) sadece
+// Debug derlemesinde var; Release derlemesi bunlar olmadan da derlenmeli.
+#if DEBUG
 #Preview {
     let container = AppContainer.preview()
     NavigationStack {
@@ -186,3 +189,4 @@ private struct StatTile: View {
     }
     .environment(container.viewModelFactory)
 }
+#endif

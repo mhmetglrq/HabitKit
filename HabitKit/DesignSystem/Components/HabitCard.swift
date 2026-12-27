@@ -62,6 +62,9 @@ struct HabitCard: View {
     }
 }
 
+// NEDEN #if DEBUG? Preview verisi (AppContainer.preview, Habit.previewList) sadece
+// Debug derlemesinde var; Release derlemesi bunlar olmadan da derlenmeli.
+#if DEBUG
 #Preview {
     @Previewable @State var habit = Habit.previewList[0]
     
@@ -69,3 +72,4 @@ struct HabitCard: View {
         .padding()
         .background(Color(.systemGroupedBackground))
 }
+#endif
