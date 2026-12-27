@@ -1,0 +1,74 @@
+//
+//  FakeHabitRepository.swift
+//  HabitKitTests
+//
+
+import Foundation
+@testable import HabitKit
+
+struct FakeError: LocalizedError {
+    var errorDescription: String? { "Something went wrong" }
+}
+
+@MainActor
+final class FakeHabitRepository: HabitRepository {
+    private(set) var storedHabits: [Habit]
+    var shouldFail = false
+
+    // NEDEN kapı? Optimistic güncellemeyi test etmek için repository'nin "henüz dönmediği"
+    // anı yakalamamız gerekiyor. Kapı kapalıyken yazma çağrıları test açana kadar bekler.
+    var isGateClosed = false
+    private(set) var isWaitingAtGate = false
+    private var gateContinuation: CheckedContinuation<Void, Never>?
+
+    init(habits: [Habit] = []) {
+        self.storedHabits = habits
+    }
+
+    func openGate() {
+        isGateClosed = false
+        gateContinuation?.resume()
+        gateContinuation = nil
+    }
+
+    /// Bir yazma çağrısı kapıya ulaşana kadar bekler.
+    func waitUntilBlocked() async {
+        for _ in 0..<1_000 where !isWaitingAtGate {
+            await Task.yield()
+        }
+    }
+
+    func fetchHabits() async throws -> [Habit] {
+        if shouldFail { throw FakeError() }
+        return storedHabits
+    }
+
+    func saveHabit(_ habit: Habit) async throws {
+        try await passGate()
+        if let index = storedHabits.firstIndex(where: { $0.id == habit.id }) {
+            storedHabits[index] = habit
+        } else {
+            storedHabits.append(habit)
+        }
+    }
+
+    func deleteHabit(id: UUID) async throws {
+        try await passGate()
+        storedHabits.removeAll { $0.id == id }
+    }
+
+    func toggleCompletion(id: UUID, on date: Date) async throws {
+        try await passGate()
+        guard let index = storedHabits.firstIndex(where: { $0.id == id }) else { return }
+        storedHabits[index].toggleCompletion(on: date)
+    }
+
+    private func passGate() async throws {
+        if isGateClosed {
+            isWaitingAtGate = true
+            await withCheckedContinuation { gateContinuation = $0 }
+            isWaitingAtGate = false
+        }
+        if shouldFail { throw FakeError() }
+    }
+}
