@@ -61,9 +61,11 @@ struct HabitKitTests {
         let container = AppContainer(inMemory: true)
         let repo = container.habitRepository
         let habit = Habit(name: "Reading", icon: "book.fill", color: .orange)
-        
+        try await repo.saveHabit(habit)
+        #expect(try await repo.fetchHabits().count == 1)
+
         try await repo.deleteHabit(id: habit.id)
-        #expect(await repo.fetchHabits().isEmpty)
+        #expect(try await repo.fetchHabits().isEmpty)
     }
 }
 

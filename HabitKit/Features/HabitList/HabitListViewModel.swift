@@ -55,29 +55,39 @@ final class HabitListViewModel {
     }
     
     func toggleToday(_ habit: Habit) async {
-        guard let index = habits.firstIndex(where: { $0.id == habit.id}) else { return }
-        
-        let original = habits[index]
-        
+        await toggle(habit, on: .now)
+    }
+
+    func toggle(_ habit: Habit, on date: Date) async {
+        guard let index = habits.firstIndex(where: { $0.id == habit.id }) else { return }
+
+        // Optimistic: kullanıcı dokunduğu anda sonucu görsün; uzak repository'de
+        // gecikme olsa bile buton ve grid beklemeden güncellenir.
+        habits[index].toggleCompletion(on: date)
+
         do {
-            try await repository.toggleCompletion(id: original.id, on: .now)
-            
+            try await repository.toggleCompletion(id: habit.id, on: date)
         } catch {
-            if let i = habits.firstIndex(where: { $0.id == habit.id}) {
-                habits[i] = original
+            // Index yeniden aranıyor: await sırasında liste değişmiş (ör. silme) olabilir.
+            // Eski kopyayı geri yazmak yerine sadece bu günü geri çeviriyoruz; böylece
+            // bu arada başka bir güne yapılmış işaretleme ezilmez.
+            if let i = habits.firstIndex(where: { $0.id == habit.id }) {
+                habits[i].toggleCompletion(on: date)
             }
             errorMessage = error.localizedDescription
         }
     }
-    
+
     func delete(_ habit: Habit) async {
-        let backup = habits
-        habits.removeAll { $0.id == habit.id}
-        
+        guard let index = habits.firstIndex(where: { $0.id == habit.id }) else { return }
+        let removed = habits.remove(at: index)
+
         do {
             try await repository.deleteHabit(id: habit.id)
         } catch {
-            habits = backup
+            // Tüm listeyi yedekle değiştirmek, beklerken yapılan başka değişiklikleri
+            // silerdi; sadece silineni eski yerine geri koyuyoruz.
+            habits.insert(removed, at: min(index, habits.count))
             errorMessage = error.localizedDescription
         }
     }

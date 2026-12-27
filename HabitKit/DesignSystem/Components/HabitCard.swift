@@ -26,7 +26,7 @@ struct HabitCard: View {
         }
         .padding()
         .background(
-            Color(.secondarySystemBackground),
+            Color(.secondarySystemGroupedBackground),
             in: .rect(cornerRadius: 20)
         )
     }

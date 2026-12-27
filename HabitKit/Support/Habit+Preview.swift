@@ -31,7 +31,7 @@ extension Habit{
             details: details,
             icon: icon,
             color: color,
-            createdAt: calendar.date(byAdding: .day, value: 140, to: today)!,
+            createdAt: calendar.date(byAdding: .day, value: -140, to: today)!,
             completions: Set(days)
         )
     }

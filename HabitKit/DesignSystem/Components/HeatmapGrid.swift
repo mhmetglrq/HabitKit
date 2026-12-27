@@ -48,15 +48,25 @@ struct HeatmapGrid: View {
                 // olarak kullanamıyoruz. Index sabit ve benzersiz; bu durumda güvenli.
                 ForEach(cells.indices, id: \.self) { index in
                     if let date = cells[index] {
-                        HeatmapCell(
+                        let cell = HeatmapCell(
                             value: intensity(date),
                             color: color,
                             size: cellSize,
                             isToday: date == today
                         )
-                        .onTapGesture { onTap?(date) }
                         // NEDEN? VoiceOver kullanan biri hücrenin hangi gün olduğunu duyabilsin.
                         .accessibilityLabel(date.formatted(date: .abbreviated, time: .omitted))
+
+                        // NEDEN koşullu? Boş bir onTapGesture bile dokunuşu yutar; grid bir kartın
+                        // içindeyken kartın kendi tap'i (detaya gitme) hiç tetiklenmezdi.
+                        if let onTap {
+                            cell
+                                .contentShape(.rect)
+                                .onTapGesture { onTap(date) }
+                                .accessibilityAddTraits(.isButton)
+                        } else {
+                            cell
+                        }
                     } else {
                         // Bu haftanın gelecek günleri: yer tutsun ama görünmesin.
                         Color.clear.frame(width: cellSize, height: cellSize)
