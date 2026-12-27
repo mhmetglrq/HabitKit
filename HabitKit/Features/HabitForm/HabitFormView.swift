@@ -73,7 +73,7 @@ struct HabitFormView: View {
 
     private var preview: some View {
         let draft = viewModel.draft
-        let color = draft.color.color
+        let color = draft.color.field
 
         return HStack(spacing: 12) {
             Image(systemName: draft.icon)
@@ -118,7 +118,7 @@ struct HabitFormView: View {
                         .frame(width: 44, height: 44)
                         .foregroundStyle(isSelected ? .white : .primary)
                         .background(
-                            isSelected ? viewModel.color.color : Color(.tertiarySystemFill),
+                            isSelected ? viewModel.color.field : Color(.tertiarySystemFill),
                             in: .rect(cornerRadius: 10)
                         )
                 }
@@ -138,7 +138,7 @@ struct HabitFormView: View {
                     viewModel.color = color
                 } label: {
                     Circle()
-                        .fill(color.color)
+                        .fill(color.field)
                         .frame(width: 36, height: 36)
                         .overlay {
                             if isSelected {

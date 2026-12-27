@@ -9,7 +9,9 @@ import Foundation
 nonisolated enum HexColorMapper {
     static let fallback: HabitColor = .blue
 
-    // iOS sistem renklerinin açık mod değerleri; HabitColor ekranda bunlarla çiziliyor.
+    // Her rengin doygun "ton çapası" (iOS sistem renkleri). NEDEN ekrandaki pastel alan renkleri
+    // değil? LLM doygun renkler üretiyor; pastellere uzaklık ölçünce koyu mor ve indigo
+    // kırmızıya düşüyordu. Ton niyetini doygun çapalar daha iyi yakalıyor.
     private static let reference: [(color: HabitColor, rgb: RGB)] = [
         (.red, RGB(255, 59, 48)),
         (.orange, RGB(255, 149, 0)),

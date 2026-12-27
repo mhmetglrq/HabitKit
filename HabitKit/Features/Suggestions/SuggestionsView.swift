@@ -146,7 +146,7 @@ private struct SuggestionCard: View {
     let onAdd: () -> Void
 
     var body: some View {
-        let color = suggestion.color.color
+        let color = suggestion.color.field
 
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {

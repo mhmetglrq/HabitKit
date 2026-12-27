@@ -14,7 +14,7 @@ struct HabitCard: View {
     let onToggleToday: () -> Void
     
     var body : some View {
-        let color = habit.color.color
+        let color = habit.color.field
         
         VStack(alignment: .leading, spacing: 12) {
             header(color: color)

@@ -20,7 +20,7 @@ struct HabitDetailView: View {
 
     var body: some View {
         let habit = viewModel.habit
-        let color = habit.color.color
+        let color = habit.color.field
 
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
