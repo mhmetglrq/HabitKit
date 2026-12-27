@@ -10,6 +10,7 @@ import SwiftUI
 
 struct HabitCard: View {
     let habit: Habit
+    var today: Date = .now
     let onToggleToday: () -> Void
     
     var body : some View {
@@ -18,9 +19,9 @@ struct HabitCard: View {
         VStack(alignment: .leading, spacing: 12) {
             header(color: color)
             
-            HeatmapGrid(weeks: 20, color: color) { habit.isCompleted(on: $0) ? 1 : 0 }
+            HeatmapGrid(weeks: 20, color: color, intensity: { habit.isCompleted(on: $0) ? 1 : 0 }, today: today)
             
-            Label("\(habit.currentStreak()) day streak", systemImage: "flame.fill")
+            Label("\(habit.currentStreak(today: today)) day streak", systemImage: "flame.fill")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -53,7 +54,7 @@ struct HabitCard: View {
             Spacer()
             
             CheckButton(
-                isCompleted: habit.isCompleted(on: .now),
+                isCompleted: habit.isCompleted(on: today),
                 color: color,
                 action: onToggleToday
             )

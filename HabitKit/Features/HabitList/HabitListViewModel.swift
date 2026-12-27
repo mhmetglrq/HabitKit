@@ -11,49 +11,66 @@ import Observation
 @MainActor
 @Observable
 final class HabitListViewModel {
-    static let freeHabitLimit = 3
-    
-    private(set) var habits : [Habit] = []
+    private(set) var habits: [Habit] = []
     private(set) var isLoading = false
-    
+    private(set) var hasLoaded = false
+    // Grid ve kartlar bu değeri okur; yenilemede güncellenince gün değişimi ekrana yansır.
+    private(set) var today: Date = .now
+
+    /// İlk yükleme başarısız olduysa; ekranda gösterilecek veri yok, tam ekran hata.
+    private(set) var loadError: String?
+    /// Veri ekrandayken oluşan hatalar; liste yerinde kalır, alert olarak gösterilir.
     var errorMessage: String?
-    
-    var isPro: Bool = false
-    
-    private let repository : HabitRepository
-    
-    init(repository: HabitRepository) {
+
+    private let repository: HabitRepository
+    private let addHabitUseCase: AddHabitUseCase
+
+    init(repository: HabitRepository, addHabitUseCase: AddHabitUseCase) {
         self.repository = repository
+        self.addHabitUseCase = addHabitUseCase
     }
-    
+
     var canAddHabit: Bool {
-        isPro || habits.count < Self.freeHabitLimit
+        addHabitUseCase.canAdd(currentCount: habits.count)
     }
-    
+
+    /// Yenileme sırasında liste zaten ekrandaysa spinner göstermiyoruz; sadece ilk açılışta.
+    var showsInitialLoading: Bool {
+        isLoading && !hasLoaded
+    }
+
     var todayProgress: Double {
-        lifeIntensity(on: .now)
+        lifeIntensity(on: today)
     }
-    
+
     func lifeIntensity(on date: Date) -> Double {
-        guard !habits.isEmpty else {return 0}
-        let done = habits.filter { $0.isCompleted(on: date)}.count
+        guard !habits.isEmpty else { return 0 }
+        let done = habits.filter { $0.isCompleted(on: date) }.count
         return Double(done) / Double(habits.count)
     }
-    
+
     func load() async {
+        // NEDEN? scenePhase, gün değişimi ve ilk açılış aynı anda tetikleyebilir;
+        // üst üste fetch yapıp birbirinin sonucunu ezmesinler.
+        guard !isLoading else { return }
         isLoading = true
-        
-        defer {
-            isLoading = false
-        }
-        
+        defer { isLoading = false }
+
+        today = .now
+
         do {
             habits = try await repository.fetchHabits()
+            hasLoaded = true
+            loadError = nil
         } catch {
-            errorMessage = error.localizedDescription
+            if hasLoaded {
+                errorMessage = error.localizedDescription
+            } else {
+                loadError = error.localizedDescription
+            }
         }
     }
-    
+
     func toggleToday(_ habit: Habit) async {
         await toggle(habit, on: .now)
     }

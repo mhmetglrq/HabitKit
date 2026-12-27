@@ -1,0 +1,129 @@
+//
+//  HabitListView.swift
+//  HabitKit
+//
+
+import SwiftUI
+
+struct HabitListView: View {
+    @State private var viewModel: HabitListViewModel
+    @State private var isShowingForm = false
+
+    @Environment(ViewModelFactory.self) private var factory
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(viewModel: HabitListViewModel) {
+        _viewModel = State(initialValue: viewModel)
+    }
+
+    var body: some View {
+        NavigationStack {
+            content
+                .navigationTitle("Habits")
+                .background(Color(.systemGroupedBackground))
+                .toolbar { toolbarContent }
+        }
+        .sheet(isPresented: $isShowingForm, onDismiss: reload) {
+            HabitFormView(viewModel: factory.makeFormViewModel(mode: .create))
+        }
+        .task { await viewModel.load() }
+        // NEDEN? Uygulama arka plandayken gün değişmiş ya da veri başka yerden değişmiş olabilir.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { reload() }
+        }
+        // NEDEN? Uygulama açıkken gece yarısı geçerse "bugün" hücresi ve yüzdesi kaymalı.
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+                await viewModel.load()
+            }
+        }
+        .alert("Something went wrong", isPresented: isShowingError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(viewModel.errorMessage ?? "")
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if viewModel.showsInitialLoading {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let loadError = viewModel.loadError, !viewModel.hasLoaded {
+            ContentUnavailableView {
+                Label("Couldn't load habits", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(loadError)
+            } actions: {
+                Button("Retry", action: reload)
+                    .buttonStyle(.borderedProminent)
+            }
+        } else if viewModel.habits.isEmpty {
+            ContentUnavailableView {
+                Label("No habits yet", systemImage: "square.grid.3x3.fill")
+            } description: {
+                Text("Add your first habit and start filling your grid.")
+            } actions: {
+                Button("Add Habit", action: addTapped)
+                    .buttonStyle(.borderedProminent)
+            }
+        } else {
+            habitList
+        }
+    }
+
+    private var habitList: some View {
+        ScrollView {
+            LazyVStack(spacing: 16) {
+                LifeGridCard(
+                    todayProgress: viewModel.todayProgress,
+                    today: viewModel.today,
+                    intensity: viewModel.lifeIntensity(on:)
+                )
+
+                ForEach(viewModel.habits) { habit in
+                    HabitCard(habit: habit, today: viewModel.today) {
+                        Task { await viewModel.toggleToday(habit) }
+                    }
+                }
+            }
+            .padding()
+        }
+        .refreshable { await viewModel.load() }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Button("Add Habit", systemImage: "plus", action: addTapped)
+                .disabled(!viewModel.canAddHabit)
+        }
+    }
+
+    private var isShowingError: Binding<Bool> {
+        Binding(
+            get: { viewModel.errorMessage != nil },
+            set: { if !$0 { viewModel.errorMessage = nil } }
+        )
+    }
+
+    private func addTapped() {
+        isShowingForm = true
+    }
+
+    private func reload() {
+        Task { await viewModel.load() }
+    }
+}
+
+#Preview("Habits") {
+    let container = AppContainer.preview()
+    HabitListView(viewModel: container.viewModelFactory.makeHabitListViewModel())
+        .environment(container.viewModelFactory)
+}
+
+#Preview("Empty") {
+    let container = AppContainer.preview(habits: [])
+    HabitListView(viewModel: container.viewModelFactory.makeHabitListViewModel())
+        .environment(container.viewModelFactory)
+}

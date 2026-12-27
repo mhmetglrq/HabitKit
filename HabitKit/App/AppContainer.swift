@@ -12,10 +12,12 @@ import SwiftData
 final class AppContainer {
     let modelContainer: ModelContainer
     let habitRepository: HabitRepository
-    
+    let entitlementService: EntitlementService
+    let viewModelFactory: ViewModelFactory
+
     init(inMemory: Bool = false){
         let configuration = ModelConfiguration(isStoredInMemoryOnly: inMemory)
-        
+
         do {
             modelContainer = try ModelContainer(
                 for: HabitEntity.self,
@@ -24,7 +26,12 @@ final class AppContainer {
         } catch {
             fatalError("ModelContainer oluşturulamadı: \(error)")
         }
-        
+
         habitRepository = SwiftDataHabitRepository(context: modelContainer.mainContext)
+        entitlementService = LocalEntitlementService()
+        viewModelFactory = ViewModelFactory(
+            repository: habitRepository,
+            entitlements: entitlementService
+        )
     }
 }

@@ -18,10 +18,15 @@ struct HabitListViewModelTests {
     }
 
     private func makeLoadedViewModel(
-        habits: [Habit]
+        habits: [Habit],
+        isPro: Bool = false
     ) async -> (HabitListViewModel, FakeHabitRepository) {
         let repository = FakeHabitRepository(habits: habits)
-        let viewModel = HabitListViewModel(repository: repository)
+        let useCase = AddHabitUseCase(
+            repository: repository,
+            entitlements: FakeEntitlementService(isPro: isPro)
+        )
+        let viewModel = HabitListViewModel(repository: repository, addHabitUseCase: useCase)
         await viewModel.load()
         return (viewModel, repository)
     }
@@ -106,9 +111,49 @@ struct HabitListViewModelTests {
 
     @Test("Pro plan has no limit")
     func proPlanHasNoLimit() async {
-        let (viewModel, _) = await makeLoadedViewModel(habits: makeHabits(5))
-        viewModel.isPro = true
+        let (viewModel, _) = await makeLoadedViewModel(habits: makeHabits(5), isPro: true)
 
         #expect(viewModel.canAddHabit)
+    }
+
+    @Test("Reload keeps existing habits visible")
+    func reloadKeepsHabitsVisible() async {
+        let (viewModel, repository) = await makeLoadedViewModel(habits: makeHabits(2))
+        repository.isGateClosed = true
+
+        let task = Task { await viewModel.load() }
+        await repository.waitUntilBlocked()
+
+        #expect(viewModel.isLoading)
+        #expect(viewModel.showsInitialLoading == false)
+        #expect(viewModel.habits.count == 2)
+
+        repository.openGate()
+        await task.value
+    }
+
+    @Test("Failed reload keeps habits and shows non-blocking error")
+    func failedReloadKeepsHabits() async {
+        let (viewModel, repository) = await makeLoadedViewModel(habits: makeHabits(2))
+        repository.shouldFail = true
+
+        await viewModel.load()
+
+        #expect(viewModel.habits.count == 2)
+        #expect(viewModel.loadError == nil)
+        #expect(viewModel.errorMessage != nil)
+    }
+
+    @Test("Failed first load shows full screen error")
+    func failedFirstLoad() async {
+        let repository = FakeHabitRepository(habits: makeHabits(1))
+        repository.shouldFail = true
+        let useCase = AddHabitUseCase(repository: repository, entitlements: FakeEntitlementService())
+        let viewModel = HabitListViewModel(repository: repository, addHabitUseCase: useCase)
+
+        await viewModel.load()
+
+        #expect(viewModel.hasLoaded == false)
+        #expect(viewModel.loadError != nil)
     }
 }

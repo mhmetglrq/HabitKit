@@ -16,7 +16,7 @@ final class FakeHabitRepository: HabitRepository {
     var shouldFail = false
 
     // NEDEN kapı? Optimistic güncellemeyi test etmek için repository'nin "henüz dönmediği"
-    // anı yakalamamız gerekiyor. Kapı kapalıyken yazma çağrıları test açana kadar bekler.
+    // anı yakalamamız gerekiyor. Kapı kapalıyken bütün çağrılar test açana kadar bekler.
     var isGateClosed = false
     private(set) var isWaitingAtGate = false
     private var gateContinuation: CheckedContinuation<Void, Never>?
@@ -31,7 +31,7 @@ final class FakeHabitRepository: HabitRepository {
         gateContinuation = nil
     }
 
-    /// Bir yazma çağrısı kapıya ulaşana kadar bekler.
+    /// Bir çağrı kapıya ulaşana kadar bekler.
     func waitUntilBlocked() async {
         for _ in 0..<1_000 where !isWaitingAtGate {
             await Task.yield()
@@ -39,7 +39,7 @@ final class FakeHabitRepository: HabitRepository {
     }
 
     func fetchHabits() async throws -> [Habit] {
-        if shouldFail { throw FakeError() }
+        try await passGate()
         return storedHabits
     }
 

@@ -25,6 +25,9 @@ struct HeatmapGrid: View {
     var cellSize: CGFloat = 12
     var spacing: CGFloat = 3
     var onTap: ((Date) -> Void)? = nil
+    // NEDEN parametre? `.now`'ı body içinde okusaydık gece yarısı geçince SwiftUI'ın
+    // yeniden çizmesi için bir sebep olmazdı. Çağıran günü değiştirince grid de kayar.
+    var today: Date = .now
 
     private let calendar = Calendar.current
 
@@ -34,7 +37,7 @@ struct HeatmapGrid: View {
     // Swift'te ise tip korunuyor ve bu, SwiftUI'ın diff'leri hızlı yapmasını sağlıyor.
     var body: some View {
         let cells = makeCells()
-        let today = calendar.startOfDay(for: .now)
+        let today = calendar.startOfDay(for: self.today)
 
         ScrollView(.horizontal, showsIndicators: false) {
             // NEDEN LazyHGrid? Önce DİKEY dolduruyor: 7 satır verdik, ilk 7 hücre ilk sütunu
@@ -85,7 +88,7 @@ struct HeatmapGrid: View {
     // İlk haftanın başından bugüne kadar olan günler. Bu haftanın gelecek günleri nil.
     // NEDEN `[Date?]`? Grid'in dikdörtgen kalması için her sütunda 7 hücre olmalı.
     private func makeCells() -> [Date?] {
-        let today = calendar.startOfDay(for: .now)
+        let today = calendar.startOfDay(for: self.today)
 
         // NEDEN firstWeekday? Türkiye'de hafta pazartesi, ABD'de pazar başlıyor.
         // Calendar.current'tan aldığımız için grid her ülkede doğru hizalanıyor.

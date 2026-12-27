@@ -10,34 +10,57 @@ import XCTest
 final class HabitKitUITests: XCTestCase {
 
     override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-
-        // In UI tests it is usually best to stop immediately when a failure occurs.
         continueAfterFailure = false
-
-        // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
-    }
-
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
     }
 
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
+    private func launchApp() -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing"]
         app.launch()
-
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
+        return app
     }
 
     @MainActor
-    func testLaunchPerformance() throws {
-        // This measures how long it takes to launch your application.
-        measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
+    private func addHabit(named name: String, in app: XCUIApplication) {
+        app.buttons["Add Habit"].firstMatch.tap()
+        let nameField = app.textFields["Name"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.tap()
+        nameField.typeText(name)
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func attachScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    func testAddingHabitShowsCardAndLifeGrid() throws {
+        let app = launchApp()
+        XCTAssertTrue(app.staticTexts["No habits yet"].waitForExistence(timeout: 5))
+
+        addHabit(named: "Running", in: app)
+        XCTAssertTrue(app.staticTexts["Life Grid"].exists)
+
+        app.buttons["Mark as done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Completed"].waitForExistence(timeout: 2))
+        attachScreenshot("List with one completed habit")
+    }
+
+    @MainActor
+    func testAddIsDisabledAtFreeLimit() throws {
+        let app = launchApp()
+        for name in ["Running", "Reading", "Water"] {
+            addHabit(named: name, in: app)
         }
+
+        XCTAssertFalse(app.navigationBars.buttons["Add Habit"].isEnabled)
+        attachScreenshot("Free limit reached")
     }
 }

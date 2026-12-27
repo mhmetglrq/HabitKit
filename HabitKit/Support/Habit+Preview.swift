@@ -9,7 +9,7 @@ import Foundation
 
 #if DEBUG
 
-extension Habit{
+nonisolated extension Habit {
     static func sample(
         _ name: String,
         icon: String,
