@@ -27,4 +27,8 @@ final class ViewModelFactory {
     func makeFormViewModel(mode: HabitFormViewModel.Mode) -> HabitFormViewModel {
         HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: addHabitUseCase)
     }
+
+    func makeDetailViewModel(habit: Habit) -> HabitDetailViewModel {
+        HabitDetailViewModel(habit: habit, repository: repository)
+    }
 }

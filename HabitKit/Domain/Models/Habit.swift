@@ -47,6 +47,42 @@ nonisolated struct Habit: Identifiable, Hashable, Sendable {
         return streak
     }
     
+    func longestStreak(calendar: Calendar = .current) -> Int {
+        let days = Set(completions.map { calendar.startOfDay(for: $0) }).sorted()
+        var longest = 0
+        var current = 0
+        var previous: Date?
+
+        for day in days {
+            if let previous, calendar.date(byAdding: .day, value: 1, to: previous) == day {
+                current += 1
+            } else {
+                current = 1
+            }
+            longest = max(longest, current)
+            previous = day
+        }
+        return longest
+    }
+
+    /// Tamamlanan gün / takip edilen gün. 0...1 arası.
+    func completionRate(today: Date = .now, calendar: Calendar = .current) -> Double {
+        let todayStart = calendar.startOfDay(for: today)
+        // Gelecek tarihler (ör. saat dilimi değişimi) oranı şişirmesin.
+        let pastDays = Set(completions.map { calendar.startOfDay(for: $0) }.filter { $0 <= todayStart })
+
+        // NEDEN en erken gün? Kullanıcı oluşturmadan önceki günleri de işaretleyebiliyor;
+        // başlangıcı sadece createdAt alsaydık oran 1'i geçebilirdi.
+        let start = min(
+            calendar.startOfDay(for: createdAt),
+            pastDays.min() ?? todayStart,
+            todayStart
+        )
+        let trackedDays = (calendar.dateComponents([.day], from: start, to: todayStart).day ?? 0) + 1
+
+        return min(1, Double(pastDays.count) / Double(max(trackedDays, 1)))
+    }
+
     mutating func toggleCompletion(on date: Date, calendar: Calendar = .current){
         let day = calendar.startOfDay(for: date)
         if completions.contains(day) {

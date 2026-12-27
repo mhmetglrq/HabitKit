@@ -63,4 +63,36 @@ final class HabitKitUITests: XCTestCase {
         XCTAssertFalse(app.navigationBars.buttons["Add Habit"].isEnabled)
         attachScreenshot("Free limit reached")
     }
+
+    @MainActor
+    func testDetailOpensFromCardGridAndDeletesWithConfirmation() throws {
+        let app = launchApp()
+        addHabit(named: "Running", in: app)
+
+        // NEDEN en_US? Uygulama sadece İngilizce yerelleştirildiği için hücre etiketleri
+        // İngilizce; test süreci ise simülatörün diliyle (ör. Türkçe) formatlardı.
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: .now)!
+            .formatted(.dateTime.month(.abbreviated).day().year().locale(Locale(identifier: "en_US")))
+
+        // Kartın ortası grid'in üstüne denk geliyor: grid'e dokunmak detayı açmalı.
+        let card = app.descendants(matching: .any).matching(identifier: "HabitCard").firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 2))
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+
+        let longest = app.otherElements["Longest streak"]
+        XCTAssertTrue(longest.waitForExistence(timeout: 5))
+        XCTAssertEqual(longest.value as? String, "0")
+
+        // Detaydaki grid'de geçmiş bir güne dokunmak o günü işaretlemeli.
+        app.buttons[yesterday].firstMatch.tap()
+        XCTAssertEqual(longest.value as? String, "1")
+        attachScreenshot("Detail after marking yesterday")
+
+        app.buttons["Delete Habit"].tap()
+        let confirm = app.buttons["Delete"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 2))
+        confirm.tap()
+
+        XCTAssertTrue(app.staticTexts["No habits yet"].waitForExistence(timeout: 5))
+    }
 }

@@ -80,6 +80,9 @@ struct HeatmapGrid: View {
         // NEDEN? Grid açılışta en sağdan (bugünden) başlasın. Flutter'da
         // ScrollController.jumpTo(maxScrollExtent) ile uğraştığın şeyin tek satırlık karşılığı.
         .defaultScrollAnchor(.trailing)
+        // NEDEN? Dokunulamayan bir grid'de VoiceOver yüzlerce hücrede tek tek durmasın;
+        // bu bilgi (seri, bugünün yüzdesi) çağıranın ekranında zaten özet olarak var.
+        .accessibilityHidden(onTap == nil)
         // NEDEN sabit yükseklik? ScrollView içeriğin boyunu kendisi bilemez; vermezsek
         // kart içinde gereğinden fazla yer kaplar.
         .frame(height: cellSize * 7 + spacing * 6)

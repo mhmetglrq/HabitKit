@@ -157,3 +157,86 @@ struct HabitListViewModelTests {
         #expect(viewModel.loadError != nil)
     }
 }
+
+@MainActor
+@Suite("Habit Detail ViewModel")
+struct HabitDetailViewModelTests {
+
+    private func makeViewModel(
+        _ habit: Habit = Habit(name: "Read", icon: "book.fill", color: .orange)
+    ) -> (HabitDetailViewModel, FakeHabitRepository) {
+        let repository = FakeHabitRepository(habits: [habit])
+        return (HabitDetailViewModel(habit: habit, repository: repository), repository)
+    }
+
+    @Test("Tapping a past day marks it")
+    func togglePastDay() async throws {
+        let (viewModel, repository) = makeViewModel()
+        let threeDaysAgo = try #require(Calendar.current.date(byAdding: .day, value: -3, to: .now))
+
+        await viewModel.toggle(on: threeDaysAgo)
+
+        #expect(viewModel.isCompleted(on: threeDaysAgo))
+        #expect(repository.storedHabits[0].isCompleted(on: threeDaysAgo))
+        #expect(viewModel.longestStreak == 1)
+    }
+
+    @Test("Future days cannot be marked")
+    func futureDayIgnored() async throws {
+        let (viewModel, repository) = makeViewModel()
+        let tomorrow = try #require(Calendar.current.date(byAdding: .day, value: 1, to: .now))
+
+        await viewModel.toggle(on: tomorrow)
+
+        #expect(viewModel.isCompleted(on: tomorrow) == false)
+        #expect(repository.storedHabits[0].completions.isEmpty)
+    }
+
+    @Test("Failed day toggle rolls back")
+    func failedToggleRollsBack() async throws {
+        let (viewModel, repository) = makeViewModel()
+        repository.shouldFail = true
+
+        await viewModel.toggle(on: .now)
+
+        #expect(viewModel.isCompleted(on: .now) == false)
+        #expect(viewModel.errorMessage != nil)
+    }
+
+    @Test("Delete marks the habit as deleted")
+    func deleteHabit() async {
+        let (viewModel, repository) = makeViewModel()
+
+        await viewModel.delete()
+
+        #expect(viewModel.isDeleted)
+        #expect(repository.storedHabits.isEmpty)
+    }
+
+    @Test("Failed delete keeps the screen open")
+    func failedDelete() async {
+        let (viewModel, repository) = makeViewModel()
+        repository.shouldFail = true
+
+        await viewModel.delete()
+
+        #expect(viewModel.isDeleted == false)
+        #expect(viewModel.errorMessage != nil)
+    }
+
+    @Test("Refresh picks up changes and detects removal")
+    func refresh() async throws {
+        let habit = Habit(name: "Read", icon: "book.fill", color: .orange)
+        let (viewModel, repository) = makeViewModel(habit)
+        var edited = habit
+        edited.name = "Read 20 pages"
+        try await repository.saveHabit(edited)
+
+        await viewModel.refresh()
+        #expect(viewModel.habit.name == "Read 20 pages")
+
+        try await repository.deleteHabit(id: habit.id)
+        await viewModel.refresh()
+        #expect(viewModel.isDeleted)
+    }
+}

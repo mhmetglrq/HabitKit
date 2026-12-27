@@ -8,6 +8,7 @@ import SwiftUI
 struct HabitListView: View {
     @State private var viewModel: HabitListViewModel
     @State private var isShowingForm = false
+    @State private var path: [Habit] = []
 
     @Environment(ViewModelFactory.self) private var factory
     @Environment(\.scenePhase) private var scenePhase
@@ -17,11 +18,19 @@ struct HabitListView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             content
                 .navigationTitle("Habits")
                 .background(Color(.systemGroupedBackground))
                 .toolbar { toolbarContent }
+                .navigationDestination(for: Habit.self) { habit in
+                    HabitDetailView(viewModel: factory.makeDetailViewModel(habit: habit))
+                }
+        }
+        // NEDEN? Detayda işaretleme, düzenleme ya da silme yapılmış olabilir; geri dönünce
+        // liste ve Life Grid güncel veriyi göstersin.
+        .onChange(of: path) { old, new in
+            if new.count < old.count { reload() }
         }
         .sheet(isPresented: $isShowingForm, onDismiss: reload) {
             HabitFormView(viewModel: factory.makeFormViewModel(mode: .create))
@@ -85,6 +94,14 @@ struct HabitListView: View {
                     HabitCard(habit: habit, today: viewModel.today) {
                         Task { await viewModel.toggleToday(habit) }
                     }
+                    // NEDEN onTapGesture, NavigationLink değil? NavigationLink kartın içindeki
+                    // CheckButton'a dokunuşu da yakalayıp detaya giderdi. Parent tap'te ise
+                    // iç Button önceliği korur; grid dahil kartın geri kalanı detayı açar.
+                    .contentShape(.rect(cornerRadius: 20))
+                    .onTapGesture { path.append(habit) }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("HabitCard")
+                    .accessibilityAction(named: "Show details") { path.append(habit) }
                 }
             }
             .padding()
