@@ -7,6 +7,7 @@
 
 import Foundation
 import SwiftData
+import WidgetKit
 
 @MainActor
 final class AppContainer {
@@ -34,7 +35,11 @@ final class AppContainer {
         Self.insertSampleDataIfRequested(into: modelContainer, inMemory: inMemory)
         #endif
 
-        habitRepository = SwiftDataHabitRepository(container: modelContainer)
+        habitRepository = WidgetReloadingHabitRepository(
+            base: SwiftDataHabitRepository(container: modelContainer),
+            // Bellek içi store'da (testler, preview'lar) widget'ların gösterecek verisi yok.
+            reload: inMemory ? {} : { WidgetCenter.shared.reloadAllTimelines() }
+        )
         entitlementService = LocalEntitlementService()
         suggestionService = Self.makeSuggestionService()
         viewModelFactory = ViewModelFactory(
