@@ -255,9 +255,30 @@ nonisolated struct StreakCalculator {
 
     // MARK: - Beklenen
 
-    /// O gün özet toplamında sayılır mı. Yapıldıysa her zaman; duraklatılmışsa ya da haftalık
-    /// hedef o günden önce dolmuşsa hayır.
+    /// O gün özet, widget ve kilim toplamlarında sayılır mı. Yapıldıysa her zaman sayılır.
+    /// Yapılmadıysa sadece gerçekten eksikse: takip başlamış, duraklatılmamış ve (haftalık
+    /// hedefte) hedefe artık yetişilemiyor.
+    // NEDEN "yetişilemiyorsa"? Hedef 3 olan alışkanlık pazartesi yapılmadı diye eksik görünmesin;
+    // hafta sonunda tutturulursa o hafta hiç eksik görünmez. Hiç yapılmazsa son üç gün eksik sayılır.
     func isExpected(on day: CalendarDay) -> Bool {
+        if habit.completedDays.contains(day) { return true }
+        let target = index(of: day)
+        guard target >= 0, isActive(target) else { return false }
+        guard habit.goal.isWeekly else { return true }
+
+        let first = target - offsetInWeek(target)
+        let week = week(startingAt: first)
+        let doneBefore = (max(first, 0)..<max(max(first, 0), min(target, count))).filter { done[$0] }.count
+        let activeAfter = ((target + 1)..<(first + 7)).filter { isActive($0) }.count
+        return doneBefore + activeAfter < week.target
+    }
+
+    // MARK: - Hatırlatıcı
+
+    /// O gün hatırlatıcı kurulur mu: duraklatılmamış ve haftalık hedef o günden önce dolmamış.
+    // NEDEN isExpected'dan ayrı? Hatırlatıcı, hedefe hâlâ yetişilebilecek günlerde de gelmeli;
+    // özet ise sadece kesin eksikleri sayıyor.
+    func needsReminder(on day: CalendarDay) -> Bool {
         if habit.completedDays.contains(day) { return true }
         if habit.isPaused(on: day) { return false }
         guard habit.goal.isWeekly else { return true }

@@ -316,7 +316,7 @@ struct ExpectedTodayTests {
         #expect(summary.habitCount == 3)
     }
 
-    @Test("A weekly habit whose goal is met is not expected on the remaining days")
+    @Test("A weekly habit whose goal is met is not missing on the remaining days")
     func weeklyMet() {
         let weekly = makeHabit(created: day(2026, 12, 1), done: [day(2026, 12, 28), day(2026, 12, 29)], goal: .timesPerWeek(2))
         let streaks = StreakCalculator(habit: weekly, today: today, firstWeekday: 2, timeZone: istanbul)
@@ -324,8 +324,6 @@ struct ExpectedTodayTests {
         #expect(streaks.isExpected(on: day(2026, 12, 28)))   // yapılan gün her zaman sayılır
         #expect(streaks.isExpected(on: day(2026, 12, 29)))
         #expect(!streaks.isExpected(on: today))              // hedef dün doldu
-        #expect(!streaks.isExpected(on: day(2027, 1, 3)))    // haftanın kalanı
-        #expect(streaks.isExpected(on: day(2027, 1, 4)))     // yeni hafta
 
         // Yapılırsa yine sayılır ve özette dilimi olur.
         var doneToday = weekly
@@ -333,6 +331,67 @@ struct ExpectedTodayTests {
         let summary = WeekSummary.make(habits: [doneToday], today: noon(today), calendar: turkishCalendar)
         #expect(summary.today?.expectedCount == 1)
         #expect(summary.today?.completedColors.count == 1)
+    }
+
+    @Test("Goal 3 never done: Monday to Thursday are not missing, Friday to Sunday are")
+    func weeklyNeverDone() {
+        // 21–27 Aralık haftası; bugün 28 Aralık.
+        let weekly = makeHabit(created: day(2026, 12, 1), done: [], goal: .timesPerWeek(3))
+        let streaks = StreakCalculator(habit: weekly, today: day(2026, 12, 28), firstWeekday: 2, timeZone: istanbul)
+        let expected = (21...27).map { streaks.isExpected(on: day(2026, 12, $0)) }
+        #expect(expected == [false, false, false, false, true, true, true])
+    }
+
+    @Test("A week that meets its goal shows no missing day", arguments: [
+        [25, 26, 27], [21, 24, 27], [21, 22, 23], [21, 22, 23, 24, 25, 26, 27],
+    ])
+    func metWeekNeverMissing(doneDays: [Int]) {
+        let weekly = makeHabit(created: day(2026, 12, 1), done: doneDays.map { day(2026, 12, $0) }, goal: .timesPerWeek(3))
+        let streaks = StreakCalculator(habit: weekly, today: day(2026, 12, 28), firstWeekday: 2, timeZone: istanbul)
+        for date in 21...27 {
+            // Sayılan her gün yapılmış olmalı: eksik yok.
+            if streaks.isExpected(on: day(2026, 12, date)) { #expect(doneDays.contains(date), "Dec \(date)") }
+        }
+    }
+
+    @Test("Done on Monday only: missing from the day the goal becomes unreachable")
+    func weeklyPartlyDone() {
+        let weekly = makeHabit(created: day(2026, 12, 1), done: [day(2026, 12, 21)], goal: .timesPerWeek(3))
+        let streaks = StreakCalculator(habit: weekly, today: day(2026, 12, 28), firstWeekday: 2, timeZone: istanbul)
+        let expected = (21...27).map { streaks.isExpected(on: day(2026, 12, $0)) }
+        // Pzt yapıldı; Cum'a kadar 1 + kalan günler ≥ 3; Cmt ve Paz artık yetişilemez.
+        #expect(expected == [true, false, false, false, false, true, true])
+    }
+
+    @Test("Paused days shrink the days left and the target")
+    func weeklyWithPause() {
+        // 25–27 duraklatıldı: hafta hedefi min(3, 4) = 3; Pzt–Per'in hiçbiri yapılmadı.
+        let weekly = makeHabit(created: day(2026, 12, 1), done: [], goal: .timesPerWeek(3),
+                               pauses: [PausePeriod(start: day(2026, 12, 25), end: day(2026, 12, 28))])
+        let streaks = StreakCalculator(habit: weekly, today: day(2026, 12, 28), firstWeekday: 2, timeZone: istanbul)
+        let expected = (21...27).map { streaks.isExpected(on: day(2026, 12, $0)) }
+        #expect(expected == [false, true, true, true, false, false, false])
+    }
+
+    @Test("Days before tracking starts are not expected")
+    func beforeTrackingStart() {
+        // Bugün oluşturuldu: özette önceki günlerde dilimi yok.
+        let fresh = makeHabit(created: today, done: [])
+        let summary = WeekSummary.make(habits: [fresh], today: noon(today), calendar: turkishCalendar)
+        #expect(summary.days.map(\.expectedCount) == [0, 0, 0, 0, 0, 0, 1])
+
+        // Oluşturulmadan önce işaretlenen gün (27) başlangıcı geri çeker; bugün 30 Aralık.
+        let backfilled = makeHabit(created: today, done: [day(2026, 12, 27)])
+        let other = WeekSummary.make(habits: [backfilled], today: noon(today), calendar: turkishCalendar)
+        #expect(other.days.map(\.expectedCount) == [0, 0, 0, 1, 1, 1, 1])
+    }
+
+    @Test("Today a weekly habit that can still make it is not counted in x of y")
+    func todayWeekly() {
+        let weekly = makeHabit(created: day(2026, 12, 1), done: [], goal: .timesPerWeek(3))
+        let daily = makeHabit(created: day(2026, 12, 1), done: [])
+        #expect(!weekly.isExpected(on: noon(today), today: noon(today), calendar: turkishCalendar))
+        #expect(daily.isExpected(on: noon(today), today: noon(today), calendar: turkishCalendar))
     }
 
     @Test("Large widget and ring count expected habits only")

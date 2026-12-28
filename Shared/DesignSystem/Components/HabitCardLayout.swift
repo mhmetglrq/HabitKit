@@ -57,16 +57,36 @@ struct HabitCardLayout<Check: View, Grid: View>: View {
 
     private var titles: some View {
         VStack(alignment: .leading, spacing: 2) {
+            title
+            Text(Self.streakText(for: habit, today: today))
+                .font(.subheadline.weight(.medium))
+        }
+    }
+
+    @ViewBuilder
+    private var title: some View {
+        if titleLineLimit != nil {
+            // Widget'ta satır sınırlı: önce expanded, sığmazsa aynı kalınlıkta normal genişlik,
+            // o da sığmazsa sondan kısalır.
+            ViewThatFits(in: .horizontal) {
+                titleText(width: .expanded).fixedSize(horizontal: true, vertical: false)
+                titleText(width: .standard)
+            }
+        } else {
             Text(habit.name)
                 .displayFont(.title3)
                 // NEDEN ayrıca? Widget'ta fonttaki kalınlık tek başına uygulanmıyor, başlık ince çıkıyordu.
                 .fontWeight(.heavy)
-                .lineLimit(titleLineLimit)
-                .truncationMode(.tail)
-                .fixedSize(horizontal: false, vertical: titleLineLimit == nil)
-            Text(Self.streakText(for: habit, today: today))
-                .font(.subheadline.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func titleText(width: Font.Width) -> some View {
+        Text(habit.name)
+            .font(.system(.title3, weight: .heavy).width(width))
+            .fontWeight(.heavy)
+            .lineLimit(titleLineLimit)
+            .truncationMode(.tail)
     }
 
     static func streakText(for habit: Habit, today: Date) -> String {

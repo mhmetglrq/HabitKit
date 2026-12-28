@@ -59,7 +59,7 @@ nonisolated enum ReminderPlanner {
                       offset > 0 || reminder.minutesOfDay > nowMinutes,
                       !habit.completedDays.contains(day),
                       // Duraklatılmış gün ve haftalık hedefi dolmuş haftanın kalan günleri.
-                      streaks[habit.id]?.isExpected(on: day) ?? true else { continue }
+                      streaks[habit.id]?.needsReminder(on: day) ?? true else { continue }
                 slots.append((day, reminder.minutesOfDay, habit))
             }
         }

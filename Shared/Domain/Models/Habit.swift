@@ -88,7 +88,7 @@ nonisolated struct Habit: Identifiable, Hashable, Sendable {
         return streaks(today: today, calendar: calendar).rate(from: firstOfMonth, through: firstOfNext.adding(days: -1))
     }
 
-    /// Özet toplamlarında o gün sayılır mı (duraklatılmamış, haftalık hedefi dolmamış ya da yapılmış).
+    /// Özet, widget ve kilim toplamlarında o gün sayılır mı; kural StreakCalculator.isExpected'da.
     func isExpected(on date: Date, today: Date = .now, calendar: Calendar = .current) -> Bool {
         streaks(today: today, calendar: calendar).isExpected(on: CalendarDay(date, timeZone: calendar.timeZone))
     }

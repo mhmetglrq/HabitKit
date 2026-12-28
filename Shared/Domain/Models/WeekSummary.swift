@@ -23,8 +23,8 @@ nonisolated struct WeekSummary: Equatable, Sendable {
 
     var today: Day? { days.last }
 
-    // NEDEN her günün kendi toplamı? Duraklatılan ya da haftalık hedefi dolmuş alışkanlık o gün
-    // beklenmiyor; toplamda sayılsaydı yapılacak her şey yapılmışken gün eksik görünürdü.
+    // NEDEN her günün kendi toplamı? Takibi başlamamış, duraklatılmış ya da haftalık hedefine hâlâ
+    // yetişebilecek alışkanlık o gün eksik değil; toplamda sayılsaydı gün haksız yere eksik görünürdü.
     // Kural StreakCalculator.isExpected'da.
     static func make(habits: [Habit], today: Date = .now, calendar: Calendar = .current) -> WeekSummary {
         let todayStart = calendar.startOfDay(for: today)
