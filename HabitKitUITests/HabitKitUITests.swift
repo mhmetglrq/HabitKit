@@ -14,9 +14,9 @@ final class HabitKitUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchApp() -> XCUIApplication {
+    private func launchApp(extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing"]
+        app.launchArguments = ["-ui-testing"] + extraArguments
         app.launch()
         return app
     }
@@ -152,5 +152,43 @@ final class HabitKitUITests: XCTestCase {
 
         app.buttons["Close"].tap()
         XCTAssertTrue(app.staticTexts["Evening walk"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testRemindMeWithNotificationsOffShowsAlertAndStaysOff() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-notifications", "denied"])
+        app.buttons["Add Habit"].firstMatch.tap()
+        let remindMe = app.switches["Remind me"]
+        XCTAssertTrue(remindMe.waitForExistence(timeout: 5))
+        XCTAssertEqual(remindMe.value as? String, "0")
+
+        remindMe.switches.firstMatch.tap()
+
+        let alert = app.alerts["Notifications are off"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.buttons["Open Settings"].exists)
+        attachScreenshot("Notifications are off alert")
+        alert.buttons["Not now"].tap()
+
+        XCTAssertFalse(alert.exists)
+        XCTAssertEqual(remindMe.value as? String, "0")
+        XCTAssertFalse(app.datePickers.firstMatch.exists)
+    }
+
+    @MainActor
+    func testRemindMeShowsTimeAndDays() throws {
+        let app = launchApp()
+        app.buttons["Add Habit"].firstMatch.tap()
+        let remindMe = app.switches["Remind me"]
+        XCTAssertTrue(remindMe.waitForExistence(timeout: 5))
+
+        remindMe.switches.firstMatch.tap()
+
+        XCTAssertTrue(app.staticTexts["Every day"].waitForExistence(timeout: 3))
+        XCTAssertEqual(remindMe.value as? String, "1")
+        app.buttons["Saturday"].tap()
+        app.buttons["Sunday"].tap()
+        XCTAssertTrue(app.staticTexts["Weekdays"].waitForExistence(timeout: 2))
+        attachScreenshot("Reminder card")
     }
 }

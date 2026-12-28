@@ -37,6 +37,12 @@ struct HabitDetailView: View {
                         Text(habit.details)
                             .font(.body.weight(.medium))
                     }
+                    if let reminder = viewModel.reminderSummary {
+                        Label(reminder, systemImage: "bell.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.top, 6)
+                            .accessibilityLabel("Reminder, \(reminder)")
+                    }
                     stats
                 }
 

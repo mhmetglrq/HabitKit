@@ -30,6 +30,15 @@ final class HabitDetailViewModel {
     }
 
     var currentStreak: Int { habit.currentStreak(today: today, calendar: calendar) }
+
+    /// "9:00 AM · Every day"; hatırlatıcı yoksa nil.
+    var reminderSummary: String? {
+        guard let reminder = habit.reminder,
+              let time = calendar.date(bySettingHour: reminder.hour, minute: reminder.minute, second: 0, of: today) else { return nil }
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = calendar.timeZone
+        return "\(time.formatted(style)) · \(reminder.daysSummary(calendar: calendar))"
+    }
     var longestStreak: Int { habit.longestStreak(calendar: calendar) }
     var monthRate: Double { habit.completionRate(inMonthOf: displayedMonth, today: today, calendar: calendar) }
 

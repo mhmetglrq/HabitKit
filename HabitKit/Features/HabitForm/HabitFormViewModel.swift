@@ -22,6 +22,17 @@ final class HabitFormViewModel {
     /// "More icons" açık mı. Seçili ikon gizli kısımdaysa açık başlar ki seçim görünsün.
     var showsAllIcons: Bool
 
+    // Hatırlatıcı. Kapalıyken de saat ve günler tutulur: tekrar açınca son seçim gelsin.
+    private(set) var isReminderOn: Bool
+    var reminderHour: Int
+    var reminderMinute: Int
+    private(set) var reminderWeekdays: Set<Int>
+    /// İzin reddedilmişken hatırlatıcı açılmaya çalışıldı.
+    var showsNotificationsOffAlert = false
+    /// Bildirimler Ayarlar'dan kapalı; açık hatırlatıcı çalışmıyor.
+    private(set) var notificationsDenied = false
+    private(set) var isRequestingPermission = false
+
     private(set) var isSaving = false
     private(set) var limitReached = false
     var errorMessage: String?
@@ -29,12 +40,23 @@ final class HabitFormViewModel {
     let mode: Mode
     private let repository: HabitRepository
     private let addHabitUseCase: AddHabitUseCase
+    private let permission: NotificationPermission
+    private let calendar: Calendar
 
     /// `existingColors`: mevcut alışkanlıkların renkleri; yeni alışkanlığın varsayılan rengini seçmek için.
-    init(mode: Mode, repository: HabitRepository, addHabitUseCase: AddHabitUseCase, existingColors: [HabitColor] = []) {
+    init(mode: Mode, repository: HabitRepository, addHabitUseCase: AddHabitUseCase,
+         permission: NotificationPermission, existingColors: [HabitColor] = [], calendar: Calendar = .current) {
         self.mode = mode
         self.repository = repository
         self.addHabitUseCase = addHabitUseCase
+        self.permission = permission
+        self.calendar = calendar
+
+        let reminder: Reminder? = if case .edit(let habit) = mode { habit.reminder } else { nil }
+        isReminderOn = reminder != nil
+        reminderHour = (reminder ?? .default).hour
+        reminderMinute = (reminder ?? .default).minute
+        reminderWeekdays = (reminder ?? .default).weekdays
 
         switch mode {
         case .create:
@@ -81,7 +103,7 @@ final class HabitFormViewModel {
     var draft: Habit {
         switch mode {
         case .create:
-            return Habit(name: trimmedName, details: trimmedDetails, icon: icon, color: color)
+            return Habit(name: trimmedName, details: trimmedDetails, icon: icon, color: color, reminder: reminder)
         case .edit(let original):
             // NEDEN orijinalden kopyalıyoruz? id, createdAt ve geçmiş tamamlamalar
             // düzenlemede korunmalı; sadece formdaki alanlar değişir.
@@ -90,8 +112,72 @@ final class HabitFormViewModel {
             habit.details = trimmedDetails
             habit.icon = icon
             habit.color = color
+            habit.reminder = reminder
             return habit
         }
+    }
+
+    private var reminder: Reminder? {
+        isReminderOn ? Reminder(hour: reminderHour, minute: reminderMinute, weekdays: reminderWeekdays) : nil
+    }
+
+    // MARK: - Hatırlatıcı
+
+    /// Gün çipleri, kullanıcının hafta başından başlayarak.
+    var weekdayOrder: [Int] { Reminder.ordered(calendar: calendar) }
+
+    func weekdayLetter(_ weekday: Int) -> String { calendar.veryShortStandaloneWeekdaySymbols[weekday - 1] }
+    func weekdayName(_ weekday: Int) -> String { calendar.standaloneWeekdaySymbols[weekday - 1] }
+
+    var reminderDaysSummary: String {
+        Reminder(hour: reminderHour, minute: reminderMinute, weekdays: reminderWeekdays).daysSummary(calendar: calendar)
+    }
+
+    /// Açık hatırlatıcı izin olmadığı için gelmeyecek.
+    var showsReminderWarning: Bool { isReminderOn && notificationsDenied }
+
+    /// Son seçili gün kaldırılamaz: günsüz hatırlatıcı kapalı demek, onun için toggle var.
+    func toggleWeekday(_ weekday: Int) {
+        if reminderWeekdays.contains(weekday) {
+            guard reminderWeekdays.count > 1 else { return }
+            reminderWeekdays.remove(weekday)
+        } else {
+            reminderWeekdays.insert(weekday)
+        }
+    }
+
+    // NEDEN izin burada, form açılırken değil? İzin, kullanıcı ne için istendiğini gördüğü anda sorulsun.
+    func setReminderEnabled(_ enabled: Bool) async {
+        guard enabled else {
+            isReminderOn = false
+            return
+        }
+        isRequestingPermission = true
+        defer { isRequestingPermission = false }
+
+        switch await permission.status() {
+        case .authorized:
+            isReminderOn = true
+            notificationsDenied = false
+        case .notDetermined:
+            if await permission.request() {
+                isReminderOn = true
+                notificationsDenied = false
+            } else {
+                isReminderOn = false
+                notificationsDenied = true
+                showsNotificationsOffAlert = true
+            }
+        case .denied:
+            isReminderOn = false
+            notificationsDenied = true
+            showsNotificationsOffAlert = true
+        }
+    }
+
+    /// Form açılınca ve uygulama öne gelince: izin Ayarlar'dan değişmiş olabilir.
+    func refreshNotificationStatus() async {
+        notificationsDenied = await permission.status() == .denied
     }
 
     /// Başarılıysa true döner; çağıran ekranı kapatır.

@@ -16,8 +16,12 @@ final class AppContainer {
     let entitlementService: EntitlementService
     let suggestionService: HabitSuggestionService?
     let viewModelFactory: ViewModelFactory
+    let reminderSync: SyncRemindersUseCase
+    let deepLinks = DeepLinkInbox()
+    private let isInMemory: Bool
 
     init(inMemory: Bool = false, locations: StoreLocations = .live) {
+        isInMemory = inMemory
         do {
             if inMemory {
                 modelContainer = try HabitStore.makeInMemoryContainer()
@@ -41,18 +45,66 @@ final class AppContainer {
         Self.insertSampleDataIfRequested(into: modelContainer, inMemory: inMemory)
         #endif
 
-        habitRepository = WidgetReloadingHabitRepository(
-            base: SwiftDataHabitRepository(container: modelContainer),
-            // Bellek içi store'da (testler, preview'lar) widget'ların gösterecek verisi yok.
-            reload: inMemory ? {} : { WidgetCenter.shared.reloadAllTimelines() }
+        let base = SwiftDataHabitRepository(container: modelContainer)
+        // Bellek içi store'da (testler, preview'lar) gerçek bildirim kurulmaz; izin de sabit.
+        let notifications = inMemory ? nil : UserNotificationScheduler()
+        let sync = SyncRemindersUseCase(repository: base, scheduler: notifications ?? DisabledReminderScheduler())
+        reminderSync = sync
+        habitRepository = WritesObservingHabitRepository(
+            base: base,
+            // Bellek içi store'da widget'ların gösterecek verisi yok.
+            onWrite: inMemory ? {} : {
+                WidgetCenter.shared.reloadAllTimelines()
+                Task { await sync.sync() }
+            }
         )
         entitlementService = LocalEntitlementService()
         suggestionService = Self.makeSuggestionService()
         viewModelFactory = ViewModelFactory(
             repository: habitRepository,
             entitlements: entitlementService,
-            suggestionService: suggestionService
+            suggestionService: suggestionService,
+            notificationPermission: notifications ?? Self.makeFixedPermission()
         )
+    }
+
+    /// Açılış ve öne geliş: hatırlatıcı penceresi ileri kayar, yapılmış günlerin bildirimi kalkar.
+    func appBecameActive() async {
+        guard !isInMemory else { return }
+        await reminderSync.sync()
+        BackgroundRefresh.schedule()
+    }
+
+    func backgroundRefresh() async {
+        guard !isInMemory else { return }
+        await reminderSync.sync()
+        BackgroundRefresh.schedule()
+    }
+
+    /// Bildirimdeki "Mark done". Yazma decorator'dan geçtiği için widget'lar ve hatırlatıcılar güncellenir.
+    func markDoneFromNotification(habitID: UUID, day: CalendarDay?) async {
+        let date = day?.date() ?? .now
+        do {
+            let marked = try await MarkHabitDoneUseCase(repository: habitRepository).markDone(id: habitID, on: date)
+            // Zaten yapılmışsa yazma olmadı; yine de o günün bildirimi temizlensin.
+            if !marked { await reminderSync.sync() }
+        } catch {
+            await reminderSync.sync()
+        }
+    }
+
+    private static func makeFixedPermission() -> NotificationPermission {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-ui-testing-notifications"), arguments.indices.contains(index + 1) {
+            switch arguments[index + 1] {
+            case "denied": return FixedNotificationPermission(status: .denied, grantsOnRequest: false)
+            case "refuses": return FixedNotificationPermission(status: .notDetermined, grantsOnRequest: false)
+            default: break
+            }
+        }
+        #endif
+        return FixedNotificationPermission(status: .authorized, grantsOnRequest: true)
     }
 
     #if DEBUG

@@ -25,7 +25,8 @@ struct AddHabitTests {
             repository: repository,
             entitlements: FakeEntitlementService(isPro: isPro)
         )
-        return HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: useCase, existingColors: existingColors)
+        return HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: useCase,
+                                  permission: FakeNotificationPermission(), existingColors: existingColors)
     }
 
     @Test("Add is rejected at free limit")

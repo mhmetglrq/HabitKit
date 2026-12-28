@@ -17,6 +17,7 @@ extension HabitEntity {
                   colorRaw: habit.color.rawValue,
                   createdAt: habit.createdAt,
                   completionDays: habit.completedDays.sorted().map(\.string))
+        setReminder(habit.reminder)
     }
 
     // completionDates'e yazılmaz: V1'den kalan yedek, dokunulmadan kalır.
@@ -26,6 +27,12 @@ extension HabitEntity {
         icon = habit.icon
         colorRaw = habit.color.rawValue
         completionDays = habit.completedDays.sorted().map(\.string)
+        setReminder(habit.reminder)
+    }
+
+    private func setReminder(_ reminder: Reminder?) {
+        reminderMinutes = reminder?.minutesOfDay ?? -1
+        reminderWeekdays = reminder?.weekdayMask ?? 0
     }
 
     var days: Set<CalendarDay> {
@@ -45,6 +52,7 @@ extension HabitEntity {
               icon: icon,
               color: HabitColor(rawValue: colorRaw) ?? .blue,
               createdAt: createdAt,
-              completedDays: days)
+              completedDays: days,
+              reminder: Reminder(minutesOfDay: reminderMinutes, weekdayMask: reminderWeekdays))
     }
 }

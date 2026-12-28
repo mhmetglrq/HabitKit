@@ -1,5 +1,5 @@
 //
-//  WidgetReloadTests.swift
+//  WritesObserverTests.swift
 //  HabitKitTests
 //
 
@@ -8,13 +8,13 @@ import Testing
 @testable import HabitKit
 
 @MainActor
-@Suite("Widget Reload")
-struct WidgetReloadTests {
+@Suite("Writes Observer")
+struct WritesObserverTests {
     final class Counter { var value = 0 }
 
-    private func make(_ base: FakeHabitRepository) -> (WidgetReloadingHabitRepository, Counter) {
+    private func make(_ base: FakeHabitRepository) -> (WritesObservingHabitRepository, Counter) {
         let counter = Counter()
-        return (WidgetReloadingHabitRepository(base: base, reload: { counter.value += 1 }), counter)
+        return (WritesObservingHabitRepository(base: base, onWrite: { counter.value += 1 }), counter)
     }
 
     @Test("Successful writes reload widgets")

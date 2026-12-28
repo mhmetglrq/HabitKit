@@ -15,10 +15,12 @@ final class ViewModelFactory {
     @ObservationIgnored private let repository: HabitRepository
     @ObservationIgnored private let addHabitUseCase: AddHabitUseCase
     @ObservationIgnored private let suggestionService: HabitSuggestionService?
+    @ObservationIgnored private let notificationPermission: NotificationPermission
 
     init(repository: HabitRepository, entitlements: EntitlementService,
-         suggestionService: HabitSuggestionService?) {
+         suggestionService: HabitSuggestionService?, notificationPermission: NotificationPermission) {
         self.repository = repository
+        self.notificationPermission = notificationPermission
         self.addHabitUseCase = AddHabitUseCase(repository: repository, entitlements: entitlements)
         self.suggestionService = suggestionService
     }
@@ -33,7 +35,8 @@ final class ViewModelFactory {
     }
 
     func makeFormViewModel(mode: HabitFormViewModel.Mode, existingColors: [HabitColor] = []) -> HabitFormViewModel {
-        HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: addHabitUseCase, existingColors: existingColors)
+        HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: addHabitUseCase,
+                           permission: notificationPermission, existingColors: existingColors)
     }
 
     func makeDetailViewModel(habit: Habit) -> HabitDetailViewModel {

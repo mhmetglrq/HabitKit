@@ -9,6 +9,8 @@ import SwiftUI
 
 @main
 struct HabitKitApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
 
     // NEDEN? UI testleri her seferinde boş bir store ile başlasın ve kullanıcının
     // simülatördeki gerçek verisine dokunmasın.
@@ -19,10 +21,23 @@ struct HabitKitApp: App {
             || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     )
 
+    init() {
+        AppDelegate.container = container
+    }
+
     var body: some Scene {
         WindowGroup {
             HabitListView(viewModel: container.viewModelFactory.makeHabitListViewModel())
                 .environment(container.viewModelFactory)
+                .environment(container.deepLinks)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await container.appBecameActive() }
+            }
+        }
+        .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
+            await container.backgroundRefresh()
         }
     }
 }

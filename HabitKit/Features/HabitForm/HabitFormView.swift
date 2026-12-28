@@ -4,11 +4,14 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct HabitFormView: View {
     @State private var viewModel: HabitFormViewModel
     @State private var isShowingPaywall = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 64
 
     init(viewModel: HabitFormViewModel) {
@@ -37,6 +40,7 @@ struct HabitFormView: View {
                     }
                 }
 
+                reminderSection(ink: ink, field: field)
                 iconSection(ink: ink, field: field)
                 colorSection(ink: ink)
             }
@@ -71,6 +75,101 @@ struct HabitFormView: View {
         // Paywall tam ekran: koyu zemin durum çubuğunun arkasına kadar uzansın.
         .fullScreenCover(isPresented: $isShowingPaywall) {
             PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
+        }
+        .alert("Notifications are off", isPresented: $viewModel.showsNotificationsOffAlert) {
+            Button("Open Settings") { openNotificationSettings() }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("Turn on notifications for HabitKit in Settings to get reminders.")
+        }
+        .animation(.snappy, value: viewModel.isReminderOn)
+        .animation(.snappy, value: viewModel.showsReminderWarning)
+        // İzin Ayarlar'dan değişmiş olabilir: form açılınca ve uygulamaya dönünce yeniden bak.
+        .task { await viewModel.refreshNotificationStatus() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await viewModel.refreshNotificationStatus() } }
+        }
+    }
+
+    private func openNotificationSettings() {
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+            openURL(url)
+        }
+    }
+
+    private var reminderToggle: Binding<Bool> {
+        Binding(
+            get: { viewModel.isReminderOn },
+            set: { newValue in Task { await viewModel.setReminderEnabled(newValue) } }
+        )
+    }
+
+    private var reminderTime: Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(bySettingHour: viewModel.reminderHour, minute: viewModel.reminderMinute, second: 0, of: .now) ?? .now
+            },
+            set: { date in
+                let components = Calendar.current.dateComponents([.hour, .minute], from: date)
+                viewModel.reminderHour = components.hour ?? 9
+                viewModel.reminderMinute = components.minute ?? 0
+            }
+        )
+    }
+
+    private func reminderSection(ink: Color, field: Color) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Reminder")
+                .displayFont(.headline)
+                .accessibilityAddTraits(.isHeader)
+
+            VStack(alignment: .leading, spacing: 16) {
+                Toggle("Remind me", isOn: reminderToggle)
+                    .font(.headline)
+                    .disabled(viewModel.isRequestingPermission)
+
+                if viewModel.isReminderOn {
+                    DatePicker("Time", selection: reminderTime, displayedComponents: .hourAndMinute)
+                        .font(.headline)
+
+                    HStack(spacing: 6) {
+                        ForEach(viewModel.weekdayOrder, id: \.self) { weekday in
+                            let isSelected = viewModel.reminderWeekdays.contains(weekday)
+                            Button {
+                                viewModel.toggleWeekday(weekday)
+                            } label: {
+                                Text(viewModel.weekdayLetter(weekday))
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(isSelected ? field : ink)
+                                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                                    .background(isSelected ? ink : ink.opacity(0.1), in: .rect(cornerRadius: Radius.button, style: .continuous))
+                                    .contentShape(.rect(cornerRadius: Radius.button))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(viewModel.weekdayName(weekday))
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        }
+                    }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+
+                    Text(viewModel.reminderDaysSummary)
+                        .font(.subheadline.weight(.semibold))
+                        .opacity(0.7)
+                }
+
+                if viewModel.showsReminderWarning {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("Notifications are off in Settings, so this reminder won't arrive.", systemImage: "bell.slash.fill")
+                            .font(.subheadline.weight(.semibold))
+                        Button("Open Settings") { openNotificationSettings() }
+                            .buttonStyle(.pill(.outlined, tint: ink))
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("reminder-warning")
+                }
+            }
+            .padding(16)
+            .background(ink.opacity(0.1), in: .rect(cornerRadius: Radius.card, style: .continuous))
         }
     }
 

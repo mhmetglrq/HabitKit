@@ -16,8 +16,9 @@ nonisolated struct Habit: Identifiable, Hashable, Sendable {
     let createdAt: Date
     /// Tamamlanan günler; saat diliminden bağımsız.
     var completedDays: Set<CalendarDay>
+    var reminder: Reminder?
 
-    init(id: UUID = UUID(), name: String, details: String = "", icon: String, color: HabitColor, createdAt: Date = .now, completedDays: Set<CalendarDay> = []) {
+    init(id: UUID = UUID(), name: String, details: String = "", icon: String, color: HabitColor, createdAt: Date = .now, completedDays: Set<CalendarDay> = [], reminder: Reminder? = nil) {
         self.id = id
         self.name = name
         self.details = details
@@ -25,12 +26,13 @@ nonisolated struct Habit: Identifiable, Hashable, Sendable {
         self.color = color
         self.createdAt = createdAt
         self.completedDays = completedDays
+        self.reminder = reminder
     }
 
     /// Yerel tarihlerle kolaylık: her tarih cihazın saat dilimindeki gününe çevrilir.
-    init(id: UUID = UUID(), name: String, details: String = "", icon: String, color: HabitColor, createdAt: Date = .now, completions: Set<Date>, timeZone: TimeZone = .current) {
+    init(id: UUID = UUID(), name: String, details: String = "", icon: String, color: HabitColor, createdAt: Date = .now, completions: Set<Date>, timeZone: TimeZone = .current, reminder: Reminder? = nil) {
         self.init(id: id, name: name, details: details, icon: icon, color: color, createdAt: createdAt,
-                  completedDays: Set(completions.map { CalendarDay($0, timeZone: timeZone) }))
+                  completedDays: Set(completions.map { CalendarDay($0, timeZone: timeZone) }), reminder: reminder)
     }
 
     // `calendar` parametreleri sadece saat dilimi için okunuyor; gün hesabı hep miladi (CalendarDay).

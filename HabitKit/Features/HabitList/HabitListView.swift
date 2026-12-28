@@ -13,6 +13,8 @@ struct HabitListView: View {
     @State private var path: [Habit] = []
 
     @Environment(ViewModelFactory.self) private var factory
+    // Preview'larda yok; bildirime dokunma gibi URL dışı yönlendirmeler.
+    @Environment(DeepLinkInbox.self) private var deepLinks: DeepLinkInbox?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -58,6 +60,12 @@ struct HabitListView: View {
         // Widget'lardan gelen adresler: detay, ana ekran ya da form.
         .onOpenURL { url in
             guard let link = DeepLink(url: url) else { return }
+            Task { await open(link) }
+        }
+        // Bildirime dokunma: soğuk açılışta link ekran kurulmadan gelmiş olabilir, ilk değer de okunur.
+        .onChange(of: deepLinks?.pending, initial: true) { _, link in
+            guard let link else { return }
+            deepLinks?.pending = nil
             Task { await open(link) }
         }
         // NEDEN? Uygulama arka plandayken gün değişmiş ya da veri başka yerden değişmiş olabilir.
