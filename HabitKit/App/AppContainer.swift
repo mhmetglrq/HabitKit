@@ -60,6 +60,20 @@ final class AppContainer {
     }
     #endif
 
+    #if DEBUG
+    // Ekran görüntüleri için öneri durumları: "-ui-testing-suggestions empty" gibi.
+    private static func makeFakeSuggestionService(arguments: [String]) -> FakeHabitSuggestionService {
+        let mode = arguments.firstIndex(of: "-ui-testing-suggestions")
+            .flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+        switch mode {
+        case "slow": return FakeHabitSuggestionService(delay: .seconds(120))
+        case "empty": return FakeHabitSuggestionService(result: .success([]), delay: .milliseconds(300))
+        case "failed": return FakeHabitSuggestionService(result: .failure(.serviceUnavailable), delay: .milliseconds(300))
+        default: return FakeHabitSuggestionService(delay: .milliseconds(300))
+        }
+    }
+    #endif
+
     private static func makeSuggestionService() -> HabitSuggestionService? {
         #if DEBUG
         // UI testleri gerçek bir LLM sunucusuna bağımlı olmasın; ama adres açıkça
@@ -67,7 +81,7 @@ final class AppContainer {
         let process = ProcessInfo.processInfo
         if process.arguments.contains("-ui-testing"),
            process.environment[AppConfig.baseURLEnvironmentKey] == nil {
-            return FakeHabitSuggestionService(delay: .milliseconds(300))
+            return makeFakeSuggestionService(arguments: process.arguments)
         }
         #endif
         return AppConfig.suggestionsBaseURL.map { RemoteHabitSuggestionService(baseURL: $0) }

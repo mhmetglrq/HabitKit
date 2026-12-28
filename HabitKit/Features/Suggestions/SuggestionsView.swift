@@ -8,6 +8,7 @@ import SwiftUI
 struct SuggestionsView: View {
     @State private var viewModel: SuggestionsViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var isGoalFocused: Bool
 
     init(viewModel: SuggestionsViewModel) {
@@ -15,66 +16,87 @@ struct SuggestionsView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    goalSection
-                    stateContent
-                }
-                .padding()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                header
+                goalCard
+                stateContent
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("AI Suggestions")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-            .sheet(isPresented: $viewModel.limitReached) {
-                PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
-            }
-            .alert("Something went wrong", isPresented: isShowingError) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(viewModel.errorMessage ?? "")
-            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .background(Color.appBackground.ignoresSafeArea())
+        .animation(.snappy, value: viewModel.state)
+        .sheet(isPresented: $viewModel.limitReached) {
+            PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
+        }
+        .alert("Something went wrong", isPresented: isShowingError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(viewModel.errorMessage ?? "")
         }
         // NEDEN? Sheet kapandıktan sonra 2 dakikalık bir istek arka planda boşuna sürmesin.
         .onDisappear { viewModel.cancel() }
     }
 
-    private var goalSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("What would you like to improve?")
-                .font(.headline)
-
-            TextField("e.g. sleep better, read more (optional)", text: $viewModel.goal, axis: .vertical)
-                .lineLimit(1...4)
-                .focused($isGoalFocused)
-                .padding(12)
-                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 12))
-                .disabled(viewModel.isLoading)
-
-            HStack {
-                Spacer()
-                Text("\(viewModel.goal.count)/\(viewModel.goalLimit)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(viewModel.goal.count >= viewModel.goalLimit ? .orange : .secondary)
-                    .accessibilityLabel("\(viewModel.goal.count) of \(viewModel.goalLimit) characters")
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("What’s next?")
+                .displayFont(.largeTitle)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button { dismiss() } label: {
+                Text("Close")
+                    .font(.headline)
+                    .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget, alignment: .trailing)
+                    .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+        }
+        .padding(.top, 20)
+    }
 
-            Button {
+    private var goalCard: some View {
+        // En büyük yazı boyutlarında buton alanın yanına sığmıyor; alta iniyor.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+
+        return layout {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Your goal, optional")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                TextField("Your goal, optional", text: $viewModel.goal,
+                          prompt: Text("Sleep better"), axis: .vertical)
+                    .font(.title3.weight(.bold))
+                    .lineLimit(1...4)
+                    .focused($isGoalFocused)
+                    .disabled(viewModel.isLoading)
+                    // prompt verilince etiket VoiceOver'a gitmiyor; açıkça veriyoruz.
+                    .accessibilityLabel("Your goal, optional")
+                // Sayaç sadece yazarken görünür; boş kartı kalabalıklaştırmasın.
+                if !viewModel.goal.isEmpty {
+                    Text("\(viewModel.goal.count)/\(viewModel.goalLimit)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(viewModel.goal.count >= viewModel.goalLimit ? .orange : .secondary)
+                        .accessibilityLabel("\(viewModel.goal.count) of \(viewModel.goalLimit) characters")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button("Suggest") {
                 isGoalFocused = false
                 viewModel.fetch()
-            } label: {
-                Label("Get Suggestions", systemImage: "sparkles")
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.pill())
+            .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
             .disabled(viewModel.isLoading)
         }
+        .padding(16)
+        .background(Color.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
     }
 
     @ViewBuilder
@@ -82,23 +104,19 @@ struct SuggestionsView: View {
         switch viewModel.state {
         case .idle:
             Text("Leave the goal empty for general ideas. Habits you already track won't be suggested again.")
-                .font(.footnote)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
 
         case .loading:
-            VStack(spacing: 12) {
+            MessageCard(title: "Thinking…", message: "This can take up to 2 minutes.") {
                 ProgressView()
                     .controlSize(.large)
-                Text("Thinking…")
-                    .font(.headline)
-                Text("This can take up to 2 minutes.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Button("Cancel", role: .cancel) { viewModel.cancel() }
-                    .buttonStyle(.bordered)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                Button("Cancel") { viewModel.cancel() }
+                    .buttonStyle(.pill(.outlined))
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 32)
 
         case .loaded(let suggestions):
             ForEach(suggestions) { suggestion in
@@ -111,23 +129,23 @@ struct SuggestionsView: View {
             }
 
         case .empty:
-            ContentUnavailableView {
-                Label("No new suggestions", systemImage: "sparkles")
-            } description: {
-                Text("You may already track everything the AI came up with. Try a different goal.")
-            } actions: {
-                Button("Try Again") { viewModel.fetch() }
-                    .buttonStyle(.bordered)
+            MessageCard(
+                systemImage: "sparkles",
+                title: "No new suggestions",
+                message: "You may already track everything the AI came up with. Try a different goal."
+            ) {
+                Button("Try again") { viewModel.fetch() }
+                    .buttonStyle(.pill(.outlined))
             }
 
         case .failed:
-            ContentUnavailableView {
-                Label("Couldn't get suggestions", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(viewModel.failureMessage ?? "")
-            } actions: {
-                Button("Try Again") { viewModel.fetch() }
-                    .buttonStyle(.borderedProminent)
+            MessageCard(
+                systemImage: "exclamationmark.triangle",
+                title: "Couldn't get suggestions",
+                message: viewModel.failureMessage ?? ""
+            ) {
+                Button("Try again") { viewModel.fetch() }
+                    .buttonStyle(.pill())
             }
         }
     }
@@ -146,53 +164,43 @@ private struct SuggestionCard: View {
     let onAdd: () -> Void
 
     var body: some View {
-        let color = suggestion.color.field
+        let field = suggestion.color.field
+        let ink = suggestion.color.ink
 
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                Image(systemName: suggestion.icon)
-                    .font(.title3)
-                    .foregroundStyle(color)
-                    .frame(width: 40, height: 40)
-                    .background(color.opacity(0.15), in: .rect(cornerRadius: 12))
-
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
+                HabitIcon(name: suggestion.icon)
+                    .font(.title2)
+                    .frame(minWidth: 32)
+                    .padding(.top, 2)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(suggestion.name)
-                        .font(.headline)
+                        .displayFont(.title3)
+                        .fixedSize(horizontal: false, vertical: true)
                     if !suggestion.details.isEmpty {
                         Text(suggestion.details)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .font(.subheadline.weight(.medium))
                     }
                 }
-
-                Spacer()
-
-                Button(action: onAdd) {
-                    Label(isAdded ? "Added" : "Add", systemImage: isAdded ? "checkmark" : "plus")
-                }
-                .buttonStyle(.bordered)
-                .tint(isAdded ? .green : color)
-                .disabled(isAdded)
-                .accessibilityLabel(isAdded ? "Added \(suggestion.name)" : "Add \(suggestion.name)")
             }
 
             if !suggestion.reason.isEmpty {
-                Label {
-                    Text(suggestion.reason)
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "lightbulb.fill")
-                        .foregroundStyle(.yellow)
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.tertiarySystemGroupedBackground), in: .rect(cornerRadius: 10))
+                Text(suggestion.reason)
+                    .font(.body)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+
+            // NEDEN disabled değil? Pasif buton soluklaşıyor; tasarımda "Added" tam renkli
+            // çerçeve. Tekrar eklemeyi ViewModel zaten engelliyor.
+            Button(isAdded ? "Added" : "Add habit", action: onAdd)
+                .buttonStyle(.pill(isAdded ? .outlined : .filled, tint: ink, content: field))
+                .allowsHitTesting(!isAdded)
+                .accessibilityLabel(isAdded ? "Added \(suggestion.name)" : "Add \(suggestion.name)")
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
+        .foregroundStyle(ink)
+        .padding(16)
+        .background(field, in: .rect(cornerRadius: Radius.card, style: .continuous))
         .animation(.snappy, value: isAdded)
     }
 }

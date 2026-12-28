@@ -25,6 +25,22 @@ final class ScreenshotTests: XCTestCase {
     }
 
     @MainActor
+    private func openSuggestions(_ mode: String, goal: String? = nil) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-ui-testing-suggestions", mode]
+        app.launch()
+        app.buttons["Suggestions"].tap()
+        if let goal {
+            let field = app.textFields["Your goal, optional"]
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.tap()
+            field.typeText(goal)
+        }
+        app.buttons["Suggest"].tap()
+        return app
+    }
+
+    @MainActor
     private func shot(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
@@ -122,5 +138,39 @@ final class ScreenshotTests: XCTestCase {
         app.swipeUp()
         app.swipeUp()
         shot("12 Detail largest text bottom")
+    }
+
+    @MainActor
+    func testSuggestionStates() {
+        var app = openSuggestions("loaded", goal: "Sleep better")
+        XCTAssertTrue(app.buttons["Add Evening walk"].waitForExistence(timeout: 5))
+        app.buttons["Add Evening walk"].tap()
+        XCTAssertTrue(app.buttons["Added Evening walk"].waitForExistence(timeout: 3))
+        shot("20 Suggestions loaded")
+
+        app = openSuggestions("slow")
+        XCTAssertTrue(app.staticTexts["Thinking…"].waitForExistence(timeout: 5))
+        shot("21 Suggestions loading")
+
+        app = openSuggestions("empty")
+        XCTAssertTrue(app.staticTexts["No new suggestions"].waitForExistence(timeout: 5))
+        shot("22 Suggestions empty")
+
+        app = openSuggestions("failed")
+        XCTAssertTrue(app.staticTexts["Couldn't get suggestions"].waitForExistence(timeout: 5))
+        shot("23 Suggestions failed")
+    }
+
+    @MainActor
+    func testPaywall() {
+        let app = launch("3")
+        app.buttons["Add Habit"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Your three spots are full"].waitForExistence(timeout: 5))
+        shot("24 Paywall")
+
+        // Paywall kapanınca ana ekran kendi şemasına dönmeli; koyu şema sızmamalı.
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 5))
+        shot("25 Home after paywall")
     }
 }

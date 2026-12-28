@@ -11,63 +11,105 @@ struct PaywallView: View {
     let habitLimit: Int
     @Environment(\.dismiss) private var dismiss
 
-    // Sadece gerçekten Pro'ya özel olanı vaat ediyoruz; ücretsiz planda da olan şeyleri
-    // (AI önerileri, geçmiş) avantaj gibi göstermek yanıltıcı olurdu.
-    private let benefits: [(icon: String, text: String)] = [
-        ("infinity", "Unlimited habits"),
-        ("gift.fill", "Every future Pro feature"),
-        ("heart.fill", "Support an indie developer")
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 40) {
+                DecorativeGrid()
+                    .padding(.top, 24)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Your \(spelledLimit) spots are full")
+                        .displayFont(.largeTitle)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    // Sadece gerçekten Pro'ya özel olanı vaat ediyoruz; widget ve AI önerileri
+                    // ücretsiz planda da var.
+                    Text("The free plan tracks \(spelledLimit) habits. Pro removes the limit, so every new one gets its own color and grid.")
+                        .font(.title3)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        // Butonlar her yazı boyutunda ekranın altında kalsın; içerik onların üstünde kaysın.
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+                // StoreKit henüz bağlı değil: fiyat yazmıyoruz, buton görünür ama bilerek pasif.
+                Button("Pro is coming soon") {}
+                    .buttonStyle(.pill(tint: HabitColor.green.field, content: HabitColor.green.ink))
+                    .disabled(true)
+
+                Button { dismiss() } label: {
+                    Text("Not now")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .background(Color.paywallBackground)
+        }
+        .foregroundStyle(.white)
+        .background(Color.paywallBackground.ignoresSafeArea())
+        // NEDEN koyu şema? Zemin iki modda da koyu; açık modda durum çubuğu siyah kalsaydı okunmazdı.
+        .preferredColorScheme(.dark)
+    }
+
+    private var spelledLimit: String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .spellOut
+        // Arayüz İngilizce; bölge ayarı ne olursa olsun "three" yazsın.
+        formatter.locale = Locale(identifier: "en")
+        return formatter.string(from: habitLimit as NSNumber) ?? "\(habitLimit)"
+    }
+}
+
+private extension Color {
+    static var paywallBackground: Color { Color(hex: 0x15171C) }
+}
+
+// Tasarımdaki renkli 7×6 desen: dolmuş bir haftanın görüntüsü. Sadece süs.
+private struct DecorativeGrid: View {
+    private static let pattern: [String] = [
+        "......P",
+        "...MB.P",
+        "GR.MB.P",
+        "GROM.K.",
+        "GROMBK.",
+        "GROMBK."
     ]
 
+    private func color(for code: Character) -> Color {
+        switch code {
+        case "G": HabitColor.green.field
+        case "R": HabitColor.red.field
+        case "O": HabitColor.orange.field
+        case "M": HabitColor.mint.field
+        case "B": HabitColor.blue.field
+        case "K": HabitColor.pink.field
+        case "P": HabitColor.purple.field
+        default: Color.summaryEmpty
+        }
+    }
+
     var body: some View {
-        VStack(spacing: 28) {
-            Spacer()
-
-            Image(systemName: "crown.fill")
-                .font(.system(size: 56))
-                .foregroundStyle(.yellow.gradient)
-
-            VStack(spacing: 8) {
-                Text("Upgrade to Pro")
-                    .font(.largeTitle.bold())
-                Text("The free plan includes up to \(habitLimit) habits.")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-
-            VStack(alignment: .leading, spacing: 16) {
-                ForEach(benefits, id: \.text) { benefit in
-                    HStack(spacing: 14) {
-                        // Sabit genişlik: ikonlar farklı genişlikte olsa da metinler hizalı başlasın.
-                        Image(systemName: benefit.icon)
-                            .foregroundStyle(.tint)
-                            .frame(width: 28)
-                        Text(benefit.text)
+        Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+            ForEach(Self.pattern, id: \.self) { row in
+                GridRow {
+                    ForEach(Array(row.enumerated()), id: \.offset) { _, code in
+                        RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+                            .fill(color(for: code))
+                            .aspectRatio(1, contentMode: .fit)
                     }
-                    .font(.body.weight(.medium))
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
-
-            Spacer()
-
-            VStack(spacing: 12) {
-                // StoreKit henüz bağlı değil; buton görünür ama bilerek pasif.
-                Button {} label: {
-                    Text("Upgrade (coming soon)")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(true)
-
-                Button("Not now") { dismiss() }
             }
         }
-        .padding(24)
-        .background(Color(.systemGroupedBackground))
+        .accessibilityHidden(true)
     }
 }
 

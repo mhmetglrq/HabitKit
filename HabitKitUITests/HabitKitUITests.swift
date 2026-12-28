@@ -62,8 +62,8 @@ final class HabitKitUITests: XCTestCase {
         }
 
         app.buttons["Add Habit"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Upgrade to Pro"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["Upgrade (coming soon)"].isEnabled)
+        XCTAssertTrue(app.staticTexts["Your three spots are full"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Pro is coming soon"].isEnabled)
         attachScreenshot("Paywall at free limit")
 
         app.buttons["Not now"].tap()
@@ -142,7 +142,7 @@ final class HabitKitUITests: XCTestCase {
         goal.tap()
         goal.typeText("sleep better")
 
-        app.buttons["Get Suggestions"].tap()
+        app.buttons["Suggest"].tap()
         XCTAssertTrue(app.staticTexts["Light movement after meals helps digestion and sleep."]
             .waitForExistence(timeout: 5))
         attachScreenshot("Suggestions with reasons")
@@ -150,7 +150,7 @@ final class HabitKitUITests: XCTestCase {
         app.buttons["Add Evening walk"].tap()
         XCTAssertTrue(app.buttons["Added Evening walk"].waitForExistence(timeout: 3))
 
-        app.buttons["Done"].tap()
+        app.buttons["Close"].tap()
         XCTAssertTrue(app.staticTexts["Evening walk"].waitForExistence(timeout: 5))
     }
 }
