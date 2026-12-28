@@ -39,14 +39,8 @@ final class HabitListViewModel {
         isLoading && !hasLoaded
     }
 
-    var todayProgress: Double {
-        lifeIntensity(on: today)
-    }
-
-    func lifeIntensity(on date: Date) -> Double {
-        guard !habits.isEmpty else { return 0 }
-        let done = habits.filter { $0.isCompleted(on: date) }.count
-        return Double(done) / Double(habits.count)
+    var weekSummary: WeekSummary {
+        WeekSummary.make(habits: habits, today: today)
     }
 
     func load() async {

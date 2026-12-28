@@ -14,6 +14,7 @@ struct HabitListView: View {
 
     @Environment(ViewModelFactory.self) private var factory
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(viewModel: HabitListViewModel) {
         _viewModel = State(initialValue: viewModel)
@@ -22,15 +23,18 @@ struct HabitListView: View {
     var body: some View {
         NavigationStack(path: $path) {
             content
-                .navigationTitle("Habits")
-                .background(Color(.systemGroupedBackground))
-                .toolbar { toolbarContent }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.appBackground.ignoresSafeArea())
+                // NEDEN gizli? Tasarımda başlık ve butonlar içerikle birlikte kayıyor.
+                // Bar sadece bu ekranda gizli; detaya geçince sistemin geri butonu görünür.
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationTitle("Today")
                 .navigationDestination(for: Habit.self) { habit in
                     HabitDetailView(viewModel: factory.makeDetailViewModel(habit: habit))
                 }
         }
         // NEDEN? Detayda işaretleme, düzenleme ya da silme yapılmış olabilir; geri dönünce
-        // liste ve Life Grid güncel veriyi göstersin.
+        // liste ve haftalık özet güncel veriyi göstersin.
         .onChange(of: path) { old, new in
             if new.count < old.count { reload() }
         }
@@ -68,31 +72,21 @@ struct HabitListView: View {
     private var content: some View {
         if viewModel.showsInitialLoading {
             ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .controlSize(.large)
         } else if let loadError = viewModel.loadError, !viewModel.hasLoaded {
-            ContentUnavailableView {
-                Label("Couldn't load habits", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(loadError)
-            } actions: {
-                Button("Retry", action: reload)
-                    .buttonStyle(.borderedProminent)
-            }
-        } else if viewModel.habits.isEmpty {
-            ContentUnavailableView {
-                Label("No habits yet", systemImage: "square.grid.3x3.fill")
-            } description: {
-                Text("Add your first habit and start filling your grid.")
-            } actions: {
-                VStack(spacing: 12) {
-                    Button("Add Habit", action: addTapped)
-                        .buttonStyle(.borderedProminent)
-                    if factory.isSuggestionsAvailable {
-                        Button("Get AI Suggestions", systemImage: "sparkles") {
-                            isShowingSuggestions = true
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    MessageCard(
+                        systemImage: "exclamationmark.triangle",
+                        title: "Couldn't load habits",
+                        message: loadError
+                    ) {
+                        Button("Retry", action: reload)
+                            .buttonStyle(.pill())
                     }
                 }
+                .padding(16)
             }
         } else {
             habitList
@@ -101,45 +95,94 @@ struct HabitListView: View {
 
     private var habitList: some View {
         ScrollView {
-            LazyVStack(spacing: 16) {
-                LifeGridCard(
-                    todayProgress: viewModel.todayProgress,
-                    today: viewModel.today,
-                    intensity: viewModel.lifeIntensity(on:)
-                )
+            LazyVStack(spacing: 14) {
+                header
 
-                ForEach(viewModel.habits) { habit in
-                    HabitCard(habit: habit, today: viewModel.today) {
-                        Task { await viewModel.toggleToday(habit) }
+                if viewModel.habits.isEmpty {
+                    emptyState
+                } else {
+                    WeekSummaryCard(summary: viewModel.weekSummary)
+
+                    ForEach(viewModel.habits) { habit in
+                        HabitCard(habit: habit, today: viewModel.today) {
+                            Task { await viewModel.toggleToday(habit) }
+                        }
+                        // NEDEN onTapGesture, NavigationLink değil? NavigationLink kartın içindeki
+                        // CheckButton'a dokunuşu da yakalayıp detaya giderdi. Parent tap'te ise
+                        // iç Button önceliği korur; grid dahil kartın geri kalanı detayı açar.
+                        .contentShape(.rect(cornerRadius: Radius.card))
+                        .onTapGesture { path.append(habit) }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("HabitCard")
+                        .accessibilityAction(named: "Show details") { path.append(habit) }
                     }
-                    // NEDEN onTapGesture, NavigationLink değil? NavigationLink kartın içindeki
-                    // CheckButton'a dokunuşu da yakalayıp detaya giderdi. Parent tap'te ise
-                    // iç Button önceliği korur; grid dahil kartın geri kalanı detayı açar.
-                    .contentShape(.rect(cornerRadius: 20))
-                    .onTapGesture { path.append(habit) }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("HabitCard")
-                    .accessibilityAction(named: "Show details") { path.append(habit) }
                 }
             }
-            .padding()
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
         }
         .refreshable { await viewModel.load() }
     }
 
-    @ToolbarContentBuilder
-    private var toolbarContent: some ToolbarContent {
-        if factory.isSuggestionsAvailable {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("Suggestions", systemImage: "sparkles") {
-                    isShowingSuggestions = true
-                }
+    private var header: some View {
+        // NEDEN AnyLayout? En büyük yazı boyutlarında başlık ve butonlar yan yana sığmıyor;
+        // butonlar başlığın üstüne geçiyor, başlık tam genişliği kullanıyor.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
+
+        return layout {
+            if dynamicTypeSize.isAccessibilitySize { headerButtons }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(viewModel.today, format: .dateTime.weekday(.wide).day().month(.wide))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                Text("Today")
+                    .font(.display(.largeTitle))
+                    .accessibilityAddTraits(.isHeader)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !dynamicTypeSize.isAccessibilitySize { headerButtons }
         }
-        ToolbarItem(placement: .primaryAction) {
+        .padding(.top, 12)
+        .padding(.bottom, 4)
+    }
+
+    private var headerButtons: some View {
+        HStack(spacing: 10) {
+            if factory.isSuggestionsAvailable {
+                Button { isShowingSuggestions = true } label: {
+                    Image(systemName: "sparkles")
+                }
+                .buttonStyle(SquareIconButtonStyle(background: .surface, foreground: .primary))
+                .accessibilityLabel("Suggestions")
+            }
             // NEDEN disabled değil? Pasif bir buton neden çalışmadığını anlatmaz;
             // limitteyken dokunmak paywall'u açıp sebebini gösteriyor.
-            Button("Add Habit", systemImage: "plus", action: addTapped)
+            Button(action: addTapped) {
+                Image(systemName: "plus")
+            }
+            .buttonStyle(SquareIconButtonStyle(background: .primary, foreground: Color(.systemBackground)))
+            .accessibilityLabel("Add Habit")
+        }
+    }
+
+    private var emptyState: some View {
+        MessageCard(
+            systemImage: "square.grid.3x3",
+            title: "No habits yet",
+            message: "Add your first habit and start filling your grid."
+        ) {
+            Button("Add Habit", action: addTapped)
+                .buttonStyle(.pill())
+            if factory.isSuggestionsAvailable {
+                Button {
+                    isShowingSuggestions = true
+                } label: {
+                    Label("Get AI Suggestions", systemImage: "sparkles")
+                }
+                .buttonStyle(.pill(.outlined))
+            }
         }
     }
 

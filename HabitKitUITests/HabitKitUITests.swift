@@ -41,15 +41,16 @@ final class HabitKitUITests: XCTestCase {
     }
 
     @MainActor
-    func testAddingHabitShowsCardAndLifeGrid() throws {
+    func testAddingHabitShowsCardAndWeekSummary() throws {
         let app = launchApp()
         XCTAssertTrue(app.staticTexts["No habits yet"].waitForExistence(timeout: 5))
 
         addHabit(named: "Running", in: app)
-        XCTAssertTrue(app.staticTexts["Life Grid"].exists)
+        XCTAssertTrue(app.staticTexts["0 of 1 done"].exists)
 
         app.buttons["Mark as done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Completed"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["1 of 1 done"].exists)
         attachScreenshot("List with one completed habit")
     }
 
@@ -60,13 +61,13 @@ final class HabitKitUITests: XCTestCase {
             addHabit(named: name, in: app)
         }
 
-        app.navigationBars.buttons["Add Habit"].tap()
+        app.buttons["Add Habit"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Upgrade to Pro"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["Upgrade (coming soon)"].isEnabled)
         attachScreenshot("Paywall at free limit")
 
         app.buttons["Not now"].tap()
-        XCTAssertTrue(app.staticTexts["Life Grid"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["0 of 3 done"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.textFields["Name"].exists)
     }
 

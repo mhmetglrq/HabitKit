@@ -28,6 +28,10 @@ final class AppContainer {
             fatalError("ModelContainer oluşturulamadı: \(error)")
         }
 
+        #if DEBUG
+        Self.insertSampleDataIfRequested(into: modelContainer, inMemory: inMemory)
+        #endif
+
         habitRepository = SwiftDataHabitRepository(context: modelContainer.mainContext)
         entitlementService = LocalEntitlementService()
         suggestionService = Self.makeSuggestionService()
@@ -37,6 +41,24 @@ final class AppContainer {
             suggestionService: suggestionService
         )
     }
+
+    #if DEBUG
+    // Ekran görüntüleri için: "-ui-testing-sample-data 5" gibi. Ücretsiz limit kontrolü
+    // use case'te; burada store'a doğrudan yazıldığı için 5 alışkanlık da eklenebiliyor.
+    // NEDEN sadece bellek içi store'da? Kullanıcının gerçek verisine yanlışlıkla yazılmasın.
+    private static func insertSampleDataIfRequested(into container: ModelContainer, inMemory: Bool) {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard inMemory,
+              let index = arguments.firstIndex(of: SampleData.launchArgument),
+              arguments.indices.contains(index + 1) else { return }
+
+        let context = container.mainContext
+        for habit in SampleData.habits(variant: arguments[index + 1]) {
+            context.insert(HabitEntity(from: habit))
+        }
+        try? context.save()
+    }
+    #endif
 
     private static func makeSuggestionService() -> HabitSuggestionService? {
         #if DEBUG

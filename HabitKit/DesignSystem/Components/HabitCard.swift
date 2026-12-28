@@ -5,71 +5,84 @@
 //  Created by Mehmet Güler on 19.11.2026.
 //
 
-import Foundation
 import SwiftUI
 
 struct HabitCard: View {
     let habit: Habit
     var today: Date = .now
     let onToggleToday: () -> Void
-    
-    var body : some View {
-        let color = habit.color.field
-        
-        VStack(alignment: .leading, spacing: 12) {
-            header(color: color)
-            
-            HeatmapGrid(weeks: 20, color: color, intensity: { habit.isCompleted(on: $0) ? 1 : 0 }, today: today)
-            
-            Label("\(habit.currentStreak(today: today)) day streak", systemImage: "flame.fill")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .background(
-            Color(.secondarySystemGroupedBackground),
-            in: .rect(cornerRadius: 20)
-        )
-    }
-    
-    private func header(color: Color) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: habit.icon)
-                .font(.title3)
-                .foregroundStyle(color)
-                .frame(width: 40, height: 40)
-                .background(color.opacity(0.15), in:.rect(cornerRadius: 12))
-        
-            VStack(alignment: .leading, spacing: 2) {
-                Text(habit.name)
-                    .font(.headline)
-                
-                if !habit.details.isEmpty {
-                    Text(habit.details)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let field = habit.color.field
+        let ink = habit.color.ink
+
+        VStack(alignment: .leading, spacing: 16) {
+            if dynamicTypeSize.isAccessibilitySize {
+                // En büyük boyutlarda isim yan yana sıkışınca harf harf kırpılıyordu;
+                // ikon ve buton üst satıra çıkıyor, isim tam genişliği alıyor.
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .center) {
+                        icon
+                        Spacer()
+                        checkButton(ink: ink, field: field)
+                    }
+                    titles
+                }
+            } else {
+                HStack(alignment: .top, spacing: 14) {
+                    icon.padding(.top, 4)
+                    titles.frame(maxWidth: .infinity, alignment: .leading)
+                    checkButton(ink: ink, field: field)
                 }
             }
-            Spacer()
-            
-            CheckButton(
-                isCompleted: habit.isCompleted(on: today),
-                color: color,
-                action: onToggleToday
-            )
+
+            StaticHabitGrid(weeks: 26, color: ink, isFilled: { habit.isCompleted(on: $0) }, today: today)
         }
+        .foregroundStyle(ink)
+        .padding(16)
+        .background(field, in: .rect(cornerRadius: Radius.card, style: .continuous))
+    }
+
+    private var icon: some View {
+        HabitIcon(name: habit.icon)
+            .font(.title2)
+            .frame(minWidth: 32)
+            .accessibilityHidden(true)
+    }
+
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(habit.name)
+                .font(.display(.title3))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(streakText)
+                .font(.subheadline.weight(.medium))
+        }
+    }
+
+    private func checkButton(ink: Color, field: Color) -> some View {
+        CheckButton(
+            isCompleted: habit.isCompleted(on: today),
+            ink: ink,
+            field: field,
+            action: onToggleToday
+        )
+    }
+
+    private var streakText: String {
+        let streak = habit.currentStreak(today: today)
+        return streak == 0 ? "No streak yet" : "\(streak)-day streak"
     }
 }
 
-// NEDEN #if DEBUG? Preview verisi (AppContainer.preview, Habit.previewList) sadece
-// Debug derlemesinde var; Release derlemesi bunlar olmadan da derlenmeli.
 #if DEBUG
 #Preview {
     @Previewable @State var habit = Habit.previewList[0]
-    
-    HabitCard(habit: habit) { habit.toggleCompletion(on: .now)}
+
+    HabitCard(habit: habit) { habit.toggleCompletion(on: .now) }
         .padding()
-        .background(Color(.systemGroupedBackground))
+        .background(Color.appBackground)
 }
 #endif
