@@ -358,3 +358,32 @@ struct ReminderFormTests {
         #expect(form.draft.reminder == nil)
     }
 }
+
+@MainActor
+@Suite("Reminder Detail")
+struct ReminderDetailTests {
+    @Test("Detail shows notifications off instead of the time when permission is denied")
+    func deniedShowsOff() async {
+        let reminder = Reminder(hour: 9, minute: 0, weekdays: Set(1...7))
+        let habit = Habit(name: "Run", icon: "star", color: .green, reminder: reminder)
+        let permission = FakeNotificationPermission(status: .authorized)
+        let detail = HabitDetailViewModel(habit: habit, repository: FakeHabitRepository(habits: [habit]), permission: permission)
+
+        await detail.refreshNotificationStatus()
+        #expect(!detail.showsRemindersOff)
+        #expect(detail.reminderSummary != nil)
+
+        permission.current = .denied
+        await detail.refreshNotificationStatus()
+        #expect(detail.showsRemindersOff)
+    }
+
+    @Test("Without a reminder the detail never shows notifications off")
+    func noReminder() async {
+        let habit = Habit(name: "Run", icon: "star", color: .green)
+        let detail = HabitDetailViewModel(habit: habit, repository: FakeHabitRepository(habits: [habit]),
+                                          permission: FakeNotificationPermission(status: .denied))
+        await detail.refreshNotificationStatus()
+        #expect(!detail.showsRemindersOff)
+    }
+}

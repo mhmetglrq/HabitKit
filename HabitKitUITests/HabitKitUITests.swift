@@ -191,4 +191,23 @@ final class HabitKitUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Weekdays"].waitForExistence(timeout: 2))
         attachScreenshot("Reminder card")
     }
+
+    @MainActor
+    func testDetailShowsNotificationsOffAndOpensSettings() throws {
+        // Örnek verideki "Reading" alışkanlığının hatırlatıcısı var; izin kapalı.
+        let app = launchApp(extraArguments: ["-ui-testing-sample-data", "3", "-ui-testing-notifications", "denied"])
+        let card = app.descendants(matching: .any).matching(identifier: "HabitCard").element(boundBy: 1)
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+
+        let off = app.buttons["reminder-off"]
+        XCTAssertTrue(off.waitForExistence(timeout: 5))
+        XCTAssertEqual(off.label, "Reminder, notifications off")
+        attachScreenshot("Detail notifications off")
+
+        off.tap()
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 10))
+        settings.terminate()
+    }
 }

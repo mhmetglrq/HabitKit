@@ -14,6 +14,7 @@ struct HabitDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.openURL) private var openURL
     // Dev seri sayısı da yazı boyutuyla büyüsün; minimumScaleFactor satıra sığdırır.
     @ScaledMetric(relativeTo: .largeTitle) private var streakSize: CGFloat = 112
 
@@ -37,7 +38,19 @@ struct HabitDetailView: View {
                         Text(habit.details)
                             .font(.body.weight(.medium))
                     }
-                    if let reminder = viewModel.reminderSummary {
+                    if viewModel.showsRemindersOff {
+                        // NEDEN saat yerine bu? Saat gösterilirse kullanıcı bildirimin geleceğini sanar.
+                        Button(action: openNotificationSettings) {
+                            Label("Notifications off", systemImage: "bell.slash.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(minHeight: Metrics.minTapTarget)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Reminder, notifications off")
+                        .accessibilityHint("Opens Settings")
+                        .accessibilityIdentifier("reminder-off")
+                    } else if let reminder = viewModel.reminderSummary {
                         Label(reminder, systemImage: "bell.fill")
                             .font(.subheadline.weight(.semibold))
                             .padding(.top, 6)
@@ -106,6 +119,7 @@ struct HabitDetailView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { refresh() }
         }
+        .task { await viewModel.refreshNotificationStatus() }
         .task {
             for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
                 await viewModel.refresh()
@@ -169,7 +183,16 @@ struct HabitDetailView: View {
     }
 
     private func refresh() {
-        Task { await viewModel.refresh() }
+        Task {
+            await viewModel.refresh()
+            await viewModel.refreshNotificationStatus()
+        }
+    }
+
+    private func openNotificationSettings() {
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+            openURL(url)
+        }
     }
 }
 

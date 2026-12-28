@@ -16,15 +16,19 @@ final class HabitDetailViewModel {
     private(set) var isDeleting = false
     /// Takvimde görüntülenen ayın ilk günü.
     private(set) var displayedMonth: Date
+    /// Bildirim izni Ayarlar'dan kapatılmış; hatırlatıcı kurulu olsa da gelmez.
+    private(set) var notificationsDenied = false
     var errorMessage: String?
 
     private let repository: HabitRepository
+    private let permission: NotificationPermission
     private let calendar: Calendar
     private var isRefreshing = false
 
-    init(habit: Habit, repository: HabitRepository, calendar: Calendar = .current) {
+    init(habit: Habit, repository: HabitRepository, permission: NotificationPermission, calendar: Calendar = .current) {
         self.habit = habit
         self.repository = repository
+        self.permission = permission
         self.calendar = calendar
         self.displayedMonth = calendar.dateInterval(of: .month, for: .now)?.start ?? .now
     }
@@ -39,6 +43,14 @@ final class HabitDetailViewModel {
         style.timeZone = calendar.timeZone
         return "\(time.formatted(style)) · \(reminder.daysSummary(calendar: calendar))"
     }
+    /// Hatırlatıcı var ama izin olmadığı için gelmeyecek.
+    var showsRemindersOff: Bool { habit.reminder != nil && notificationsDenied }
+
+    /// Ekran açılınca ve uygulama öne gelince: izin Ayarlar'dan değişmiş olabilir.
+    func refreshNotificationStatus() async {
+        notificationsDenied = await permission.status() == .denied
+    }
+
     var longestStreak: Int { habit.longestStreak(calendar: calendar) }
     var monthRate: Double { habit.completionRate(inMonthOf: displayedMonth, today: today, calendar: calendar) }
 

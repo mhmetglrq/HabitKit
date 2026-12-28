@@ -16,8 +16,9 @@ nonisolated enum SampleData {
     static func habits(variant: String, today: Date = .now, calendar: Calendar = .current) -> [Habit] {
         let running = make("Running", icon: "figure.run", color: .green, streak: 13, density: 0.62, seed: 1,
                            details: "5 km before work", order: 0, today: today, calendar: calendar)
-        let reading = make("Reading", icon: "book.fill", color: .orange, streak: 6, density: 0.8, seed: 2,
+        var reading = make("Reading", icon: "book.fill", color: .orange, streak: 6, density: 0.8, seed: 2,
                            details: "20 pages", order: 1, today: today, calendar: calendar)
+        reading.reminder = Reminder(hour: 21, minute: 30, weekdays: Set(1...7))
         let water = make("Water", icon: "drop.fill", color: .blue, streak: 0, density: 0.4, seed: 3,
                          details: "", order: 2, today: today, calendar: calendar)
 

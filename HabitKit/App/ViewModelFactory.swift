@@ -40,7 +40,7 @@ final class ViewModelFactory {
     }
 
     func makeDetailViewModel(habit: Habit) -> HabitDetailViewModel {
-        HabitDetailViewModel(habit: habit, repository: repository)
+        HabitDetailViewModel(habit: habit, repository: repository, permission: notificationPermission)
     }
 
     func makeSuggestionsViewModel() -> SuggestionsViewModel? {
