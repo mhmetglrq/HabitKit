@@ -39,7 +39,7 @@ struct PaywallView: View {
             VStack(spacing: 8) {
                 // StoreKit henüz bağlı değil: fiyat yazmıyoruz, buton görünür ama bilerek pasif.
                 Button("Pro is coming soon") {}
-                    .buttonStyle(.pill(tint: HabitColor.green.field, content: HabitColor.green.ink))
+                    .buttonStyle(.pill(tint: HabitColor.green.field, content: HabitColor.green.ink, dimsWhenDisabled: false))
                     .disabled(true)
 
                 Button { dismiss() } label: {
@@ -98,15 +98,12 @@ private struct DecorativeGrid: View {
     }
 
     var body: some View {
-        Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-            ForEach(Self.pattern, id: \.self) { row in
-                GridRow {
-                    ForEach(Array(row.enumerated()), id: \.offset) { _, code in
-                        RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
-                            .fill(color(for: code))
-                            .aspectRatio(1, contentMode: .fit)
-                    }
-                }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 7), spacing: 10) {
+            // NEDEN offset? Aynı satır deseni iki kez geçiyor; satırın kendisi kimlik olamaz.
+            ForEach(Array(Self.pattern.joined().enumerated()), id: \.offset) { _, code in
+                RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+                    .fill(color(for: code))
+                    .aspectRatio(1, contentMode: .fit)
             }
         }
         .accessibilityHidden(true)

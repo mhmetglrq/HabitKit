@@ -59,7 +59,8 @@ struct HabitFormView: View {
         .onChange(of: viewModel.limitReached) { _, reached in
             if reached { isShowingPaywall = true }
         }
-        .sheet(isPresented: $isShowingPaywall) {
+        // Paywall tam ekran: koyu zemin durum çubuğunun arkasına kadar uzansın.
+        .fullScreenCover(isPresented: $isShowingPaywall) {
             PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
         }
     }
@@ -179,6 +180,7 @@ private struct UnderlinedField: View {
     @Binding var text: String
     let ink: Color
     let isTitle: Bool
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -188,9 +190,19 @@ private struct UnderlinedField: View {
 
             Group {
                 if isTitle {
-                    TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(ink.opacity(0.4)))
+                    // Uzun isimler tek satırda kesilmesin diye dikey eksen; isim yine tek satırlık
+                    // bir değer, Return yeni satır yerine klavyeyi kapatıyor.
+                    TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(ink.opacity(0.4)), axis: .vertical)
                         .displayFont(.title)
+                        .lineLimit(1...4)
                         .textInputAutocapitalization(.sentences)
+                        .submitLabel(.done)
+                        .focused($isFocused)
+                        .onChange(of: text) { _, newValue in
+                            guard newValue.contains("\n") else { return }
+                            text = newValue.replacingOccurrences(of: "\n", with: "")
+                            isFocused = false
+                        }
                 } else {
                     TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(ink.opacity(0.4)), axis: .vertical)
                         .font(.title3.weight(.medium))

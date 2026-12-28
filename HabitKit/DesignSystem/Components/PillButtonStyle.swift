@@ -12,6 +12,8 @@ struct PillButtonStyle: ButtonStyle {
     var kind: Kind = .filled
     var tint: Color = .primary
     var content: Color = Color(.systemBackground)
+    /// Pasifken soluklaşsın mı. "Yakında" gibi bilgi veren pasif butonlar okunur kalmalı.
+    var dimsWhenDisabled = true
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -31,14 +33,14 @@ struct PillButtonStyle: ButtonStyle {
                 }
             }
             .contentShape(shape)
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : (dimsWhenDisabled ? 0.45 : 0.9))
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
 }
 
 extension ButtonStyle where Self == PillButtonStyle {
-    static func pill(_ kind: PillButtonStyle.Kind = .filled, tint: Color = .primary, content: Color = Color(.systemBackground)) -> PillButtonStyle {
-        PillButtonStyle(kind: kind, tint: tint, content: content)
+    static func pill(_ kind: PillButtonStyle.Kind = .filled, tint: Color = .primary, content: Color = Color(.systemBackground), dimsWhenDisabled: Bool = true) -> PillButtonStyle {
+        PillButtonStyle(kind: kind, tint: tint, content: content, dimsWhenDisabled: dimsWhenDisabled)
     }
 }
 

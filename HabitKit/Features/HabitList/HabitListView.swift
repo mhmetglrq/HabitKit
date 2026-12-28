@@ -43,7 +43,8 @@ struct HabitListView: View {
         .fullScreenCover(isPresented: $isShowingForm, onDismiss: reload) {
             HabitFormView(viewModel: factory.makeFormViewModel(mode: .create))
         }
-        .sheet(isPresented: $isShowingPaywall) {
+        // Paywall tam ekran: koyu zemin durum çubuğunun arkasına kadar uzansın.
+        .fullScreenCover(isPresented: $isShowingPaywall) {
             PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
         }
         // Önerilerden eklenen alışkanlıklar listeye yansısın diye kapanınca yenilenir.

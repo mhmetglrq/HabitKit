@@ -28,7 +28,8 @@ struct SuggestionsView: View {
         .scrollDismissesKeyboard(.immediately)
         .background(Color.appBackground.ignoresSafeArea())
         .animation(.snappy, value: viewModel.state)
-        .sheet(isPresented: $viewModel.limitReached) {
+        // Paywall tam ekran: koyu zemin durum çubuğunun arkasına kadar uzansın.
+        .fullScreenCover(isPresented: $viewModel.limitReached) {
             PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
         }
         .alert("Something went wrong", isPresented: isShowingError) {
