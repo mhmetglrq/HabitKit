@@ -107,4 +107,40 @@ struct AddHabitTests {
         #expect(saved.isCompleted(on: yesterday))
         #expect(repository.storedHabits.count == 3)
     }
+
+    @Test("New habit shows only the featured icons")
+    func featuredIconsForNewHabit() {
+        let viewModel = makeFormViewModel(repository: FakeHabitRepository())
+
+        #expect(viewModel.featuredSymbols == HabitSymbols.featured)
+        #expect(viewModel.featuredSymbols.contains(viewModel.icon))
+        #expect(viewModel.showsAllIcons == false)
+    }
+
+    @Test("Editing a habit with a hidden icon starts expanded")
+    func hiddenIconStartsExpanded() {
+        let habit = Habit(name: "Walk", icon: "figure.walk", color: .green)
+        let viewModel = makeFormViewModel(mode: .edit(habit), repository: FakeHabitRepository(habits: [habit]))
+
+        #expect(viewModel.showsAllIcons)
+        #expect(viewModel.featuredSymbols == HabitSymbols.featured)
+    }
+
+    @Test("Unknown icon is added to the front of the featured icons")
+    func unknownIconIsKept() {
+        let habit = Habit(name: "Swim", icon: "figure.pool.swim", color: .blue)
+        let viewModel = makeFormViewModel(mode: .edit(habit), repository: FakeHabitRepository(habits: [habit]))
+
+        #expect(viewModel.featuredSymbols.first == "figure.pool.swim")
+        #expect(viewModel.showsAllIcons == false)
+
+        viewModel.icon = "moon.fill"
+        #expect(viewModel.featuredSymbols.first == "figure.pool.swim")
+    }
+
+    @Test("Icon list keeps every symbol once")
+    func iconListHasNoDuplicates() {
+        #expect(Set(HabitSymbols.all).count == HabitSymbols.all.count)
+        #expect(HabitSymbols.featured.count == 12)
+    }
 }

@@ -9,151 +9,202 @@ struct HabitFormView: View {
     @State private var viewModel: HabitFormViewModel
     @State private var isShowingPaywall = false
     @Environment(\.dismiss) private var dismiss
+    @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 64
 
     init(viewModel: HabitFormViewModel) {
         _viewModel = State(initialValue: viewModel)
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    preview
+        let field = viewModel.color.field
+        let ink = viewModel.color.ink
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 36) {
+                topBar(ink: ink, field: field)
+
+                VStack(alignment: .leading, spacing: 20) {
+                    HabitIcon(name: viewModel.icon)
+                        .font(.system(size: iconSize, weight: .regular))
+                        .frame(height: iconSize * 1.1)
+                        .contentTransition(.symbolEffect(.replace))
+                        .accessibilityHidden(true)
+
+                    UnderlinedField(label: "Name", prompt: "Habit name", text: $viewModel.name, ink: ink, isTitle: true)
+                    UnderlinedField(label: "Description, optional", prompt: "When, where or how much", text: $viewModel.details, ink: ink, isTitle: false)
+
+                    if let message = viewModel.errorMessage {
+                        Label(message, systemImage: "exclamationmark.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                    }
                 }
 
-                Section("Details") {
-                    TextField("Name", text: $viewModel.name)
+                iconSection(ink: ink, field: field)
+                colorSection(ink: ink)
+            }
+            .foregroundStyle(ink)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .background(field.ignoresSafeArea())
+        .animation(.snappy, value: viewModel.color)
+        .animation(.snappy, value: viewModel.showsAllIcons)
+        .tint(ink)
+        // NEDEN açık şema? Alan renkleri iki modda da açık; koyu modda durum çubuğu ve
+        // klavye/imleç gibi sistem öğeleri renkli zeminde okunmaz kalırdı.
+        .preferredColorScheme(.light)
+        // Liste eski olabilir (ör. başka bir yerden eklenmiş alışkanlık); limit
+        // kaydetme anında aşılırsa da kullanıcı sebebini paywall'da görsün.
+        .onChange(of: viewModel.limitReached) { _, reached in
+            if reached { isShowingPaywall = true }
+        }
+        .sheet(isPresented: $isShowingPaywall) {
+            PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
+        }
+    }
+
+    private func topBar(ink: Color, field: Color) -> some View {
+        HStack {
+            Button { dismiss() } label: {
+                Text("Cancel")
+                    .font(.headline)
+                    .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+
+            Spacer()
+
+            // Ekranda başlık yok; VoiceOver yine de hangi formda olduğunu duysun.
+            Text(viewModel.title)
+                .font(.headline)
+                .opacity(0)
+                .accessibilityAddTraits(.isHeader)
+
+            Spacer()
+
+            Button("Save") {
+                Task {
+                    if await viewModel.save() { dismiss() }
+                }
+            }
+            .buttonStyle(.pill(tint: ink, content: field))
+            .fixedSize()
+            .disabled(!viewModel.canSave)
+        }
+        .padding(.top, 16)
+    }
+
+    private func iconSection(ink: Color, field: Color) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 6)
+        let symbols = viewModel.featuredSymbols + (viewModel.showsAllIcons ? viewModel.moreSymbols : [])
+
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("Icon")
+                .displayFont(.headline)
+                .accessibilityAddTraits(.isHeader)
+
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(symbols, id: \.self) { symbol in
+                    let isSelected = viewModel.icon == symbol
+                    Button {
+                        viewModel.icon = symbol
+                    } label: {
+                        HabitIcon(name: symbol)
+                            .font(.title3)
+                            .foregroundStyle(isSelected ? field : ink)
+                            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                            .aspectRatio(1, contentMode: .fit)
+                            .background(
+                                isSelected ? ink : ink.opacity(0.1),
+                                in: .rect(cornerRadius: Radius.button, style: .continuous)
+                            )
+                            .contentShape(.rect(cornerRadius: Radius.button))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(symbol)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+            // İkonların kendisi metin değil; en büyük boyutlarda hücreden taşmasınlar.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+
+            Button(viewModel.showsAllIcons ? "Fewer icons" : "More icons") {
+                viewModel.showsAllIcons.toggle()
+            }
+            .buttonStyle(.pill(.outlined, tint: ink))
+        }
+    }
+
+    private func colorSection(ink: Color) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 5)
+
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("Color")
+                .displayFont(.headline)
+                .accessibilityAddTraits(.isHeader)
+
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(HabitColor.allCases, id: \.self) { color in
+                    let isSelected = viewModel.color == color
+                    Button {
+                        viewModel.color = color
+                    } label: {
+                        RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+                            .fill(color.field)
+                            .frame(minHeight: Metrics.minTapTarget)
+                            .overlay {
+                                if isSelected {
+                                    Image(systemName: "checkmark")
+                                        .font(.headline.weight(.bold))
+                                        .foregroundStyle(color.ink)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(color.rawValue.capitalized)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+            .padding(14)
+            .background(Color(hex: 0x15171C), in: .rect(cornerRadius: Radius.card, style: .continuous))
+        }
+    }
+}
+
+private struct UnderlinedField: View {
+    let label: String
+    let prompt: String
+    @Binding var text: String
+    let ink: Color
+    let isTitle: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label)
+                .font(.subheadline.weight(.semibold))
+                .accessibilityHidden(true)
+
+            Group {
+                if isTitle {
+                    TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(ink.opacity(0.4)))
+                        .displayFont(.title)
                         .textInputAutocapitalization(.sentences)
-                    TextField("Description (optional)", text: $viewModel.details, axis: .vertical)
+                } else {
+                    TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(ink.opacity(0.4)), axis: .vertical)
+                        .font(.title3.weight(.medium))
                         .lineLimit(1...3)
                 }
-
-                Section("Icon") {
-                    iconGrid
-                }
-
-                Section("Color") {
-                    colorGrid
-                }
-
-                if let message = viewModel.errorMessage {
-                    Section {
-                        Label(message, systemImage: "exclamationmark.circle")
-                            .foregroundStyle(.red)
-                    }
-                }
             }
-            .navigationTitle(viewModel.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            if await viewModel.save() { dismiss() }
-                        }
-                    }
-                    .disabled(!viewModel.canSave)
-                }
-            }
-            // Liste eski olabilir (ör. başka bir yerden eklenmiş alışkanlık); limit
-            // kaydetme anında aşılırsa da kullanıcı sebebini paywall'da görsün.
-            .onChange(of: viewModel.limitReached) { _, reached in
-                if reached { isShowingPaywall = true }
-            }
-            .sheet(isPresented: $isShowingPaywall) {
-                PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
-            }
-            // NEDEN? Kaydetme sürerken sheet'i aşağı çekip kapatmak yarım kayıt bırakabilir.
-            .interactiveDismissDisabled(viewModel.isSaving)
-        }
-    }
-
-    private var preview: some View {
-        let draft = viewModel.draft
-        let color = draft.color.field
-
-        return HStack(spacing: 12) {
-            Image(systemName: draft.icon)
-                .font(.title2)
-                .foregroundStyle(color)
-                .frame(width: 48, height: 48)
-                .background(color.opacity(0.15), in: .rect(cornerRadius: 14))
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(draft.name.isEmpty ? "Habit name" : draft.name)
-                    .font(.headline)
-                    .foregroundStyle(draft.name.isEmpty ? .secondary : .primary)
-                if !draft.details.isEmpty {
-                    Text(draft.details)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+            // NEDEN? prompt verilince TextField etiketini VoiceOver'a vermiyor; sadece
+            // placeholder okunuyordu.
+            .accessibilityLabel(label)
+            .padding(.bottom, 8)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(ink).frame(height: 2.5)
             }
         }
-        .animation(.snappy, value: draft)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Preview")
-    }
-
-    private var symbols: [String] {
-        // Düzenlenen alışkanlığın ikonu (ör. AI'dan gelmiş) listede yoksa kaybolmasın.
-        HabitSymbols.all.contains(viewModel.icon)
-            ? HabitSymbols.all
-            : [viewModel.icon] + HabitSymbols.all
-    }
-
-    private var iconGrid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
-            ForEach(symbols, id: \.self) { symbol in
-                let isSelected = viewModel.icon == symbol
-                Button {
-                    viewModel.icon = symbol
-                } label: {
-                    Image(systemName: symbol)
-                        .font(.title3)
-                        .frame(width: 44, height: 44)
-                        .foregroundStyle(isSelected ? .white : .primary)
-                        .background(
-                            isSelected ? viewModel.color.field : Color(.tertiarySystemFill),
-                            in: .rect(cornerRadius: 10)
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(symbol)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
-    private var colorGrid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 36), spacing: 12)], spacing: 12) {
-            ForEach(HabitColor.allCases, id: \.self) { color in
-                let isSelected = viewModel.color == color
-                Button {
-                    viewModel.color = color
-                } label: {
-                    Circle()
-                        .fill(color.field)
-                        .frame(width: 36, height: 36)
-                        .overlay {
-                            if isSelected {
-                                Image(systemName: "checkmark")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(.white)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(color.rawValue.capitalized)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .padding(.vertical, 4)
     }
 }
 

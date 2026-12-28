@@ -86,7 +86,9 @@ struct HabitDetailView: View {
         } message: {
             Text("This removes the habit and its entire history.")
         }
-        .sheet(isPresented: $isEditing, onDismiss: refresh) {
+        // NEDEN tam ekran? Form seçilen rengi tüm ekrana yayıyor; sheet'te üst kısım
+        // karartılmış arka planda kalıp durum çubuğu renkli zeminden kopuyordu.
+        .fullScreenCover(isPresented: $isEditing, onDismiss: refresh) {
             HabitFormView(viewModel: factory.makeFormViewModel(mode: .edit(viewModel.habit)))
         }
         .onChange(of: viewModel.isDeleted) { _, deleted in

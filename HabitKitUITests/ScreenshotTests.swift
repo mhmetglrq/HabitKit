@@ -53,6 +53,32 @@ final class ScreenshotTests: XCTestCase {
     }
 
     @MainActor
+    func testNewHabitForm() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing"]
+        app.launch()
+        app.buttons["Add Habit"].firstMatch.tap()
+
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        shot("13 Form empty")
+        name.tap()
+        name.typeText("Stretching")
+        let details = app.textFields["Description, optional"]
+        details.tap()
+        details.typeText("10 minutes after waking up")
+        app.buttons["sun.max.fill"].tap()
+        // Klavye tasarımdaki görünümü kapatmasın: kaydırınca kapanıyor.
+        app.swipeDown()
+        shot("14 Form filled")
+
+        app.buttons["More icons"].tap()
+        app.swipeUp()
+        app.swipeUp()
+        shot("16 Form more icons")
+    }
+
+    @MainActor
     func testFiveHabits() {
         let app = launch("5")
         XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 5))
@@ -73,6 +99,10 @@ final class ScreenshotTests: XCTestCase {
         name.tap()
         XCTAssertTrue(app.buttons["Delete habit"].waitForExistence(timeout: 5))
         shot("07 Detail long name")
+
+        app.buttons["Edit"].tap()
+        XCTAssertTrue(app.textFields["Name"].waitForExistence(timeout: 5))
+        shot("15 Form long name")
     }
 
     @MainActor

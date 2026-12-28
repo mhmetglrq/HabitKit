@@ -38,7 +38,9 @@ struct HabitListView: View {
         .onChange(of: path) { old, new in
             if new.count < old.count { reload() }
         }
-        .sheet(isPresented: $isShowingForm, onDismiss: reload) {
+        // NEDEN tam ekran? Form seçilen rengi tüm ekrana yayıyor; sheet'te üst kısım
+        // karartılmış arka planda kalıp durum çubuğu renkli zeminden kopuyordu.
+        .fullScreenCover(isPresented: $isShowingForm, onDismiss: reload) {
             HabitFormView(viewModel: factory.makeFormViewModel(mode: .create))
         }
         .sheet(isPresented: $isShowingPaywall) {

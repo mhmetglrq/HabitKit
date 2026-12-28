@@ -19,6 +19,9 @@ final class HabitFormViewModel {
     var icon: String
     var color: HabitColor
 
+    /// "More icons" açık mı. Seçili ikon gizli kısımdaysa açık başlar ki seçim görünsün.
+    var showsAllIcons: Bool
+
     private(set) var isSaving = false
     private(set) var limitReached = false
     var errorMessage: String?
@@ -36,14 +39,29 @@ final class HabitFormViewModel {
         case .create:
             name = ""
             details = ""
-            icon = "star.fill"
-            color = .blue
+            icon = HabitSymbols.featured[5]
+            color = .purple
         case .edit(let habit):
             name = habit.name
             details = habit.details
             icon = habit.icon
             color = habit.color
         }
+        let startIcon: String = if case .edit(let habit) = mode { habit.icon } else { HabitSymbols.featured[5] }
+        showsAllIcons = HabitSymbols.more.contains(startIcon)
+    }
+
+    /// Her zaman görünen ikonlar. Düzenlenen alışkanlığın ikonu (ör. AI'dan gelmiş)
+    /// listede yoksa başa eklenir; yoksa seçili ikon formda hiç görünmezdi.
+    var featuredSymbols: [String] {
+        HabitSymbols.all.contains(initialIcon) ? HabitSymbols.featured : [initialIcon] + HabitSymbols.featured
+    }
+
+    var moreSymbols: [String] { HabitSymbols.more }
+
+    // NEDEN başlangıç ikonu? Kullanıcı başka ikon seçince listedeki sıra kaymasın.
+    private var initialIcon: String {
+        if case .edit(let habit) = mode { habit.icon } else { HabitSymbols.featured[5] }
     }
 
     var isEditing: Bool {
