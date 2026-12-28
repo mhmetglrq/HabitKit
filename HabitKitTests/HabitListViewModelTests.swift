@@ -189,7 +189,7 @@ struct HabitDetailViewModelTests {
         await viewModel.toggle(on: tomorrow)
 
         #expect(viewModel.isCompleted(on: tomorrow) == false)
-        #expect(repository.storedHabits[0].completions.isEmpty)
+        #expect(repository.storedHabits[0].completedDays.isEmpty)
     }
 
     @Test("Failed day toggle rolls back")

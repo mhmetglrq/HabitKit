@@ -77,7 +77,7 @@ struct HabitDetailView: View {
                     .fontWeight(.bold)
             }
         }
-        .animation(.snappy, value: viewModel.habit.completions)
+        .animation(.snappy, value: viewModel.habit.completedDays)
         .confirmationDialog(
             "Delete \u{201C}\(habit.name)\u{201D}?",
             isPresented: $isConfirmingDelete,

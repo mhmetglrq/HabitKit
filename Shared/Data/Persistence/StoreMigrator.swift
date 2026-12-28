@@ -57,8 +57,27 @@ struct StoreMigrator {
     // NEDEN dosya değil kayıt kopyası? Veri WAL dosyasında yarım duruyor olabilir; dosyaları
     // kopyalamak tutarsız bir veritabanı üretebilirdi. SwiftData üzerinden okumak hep tutarlı.
     static func copyRecords(from legacyURL: URL, to groupURL: URL) throws {
+        // NEDEN geçici kopya? Eski store eski şemada olabilir; açmak şema geçişi demek ve geçiş
+        // dosyayı değiştirir. Eski dosyalara hiç dokunmama kuralı için geçiş kopyada yapılıyor.
+        let workFolder = FileManager.default.temporaryDirectory
+            .appending(path: "LegacyStoreCopy-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: workFolder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: workFolder) }
+        let copyURL = workFolder.appending(path: legacyURL.lastPathComponent)
+        // .store, -wal ve -shm birlikte: veri WAL'da olabilir.
+        for suffix in ["", "-wal", "-shm"] {
+            let source = URL(filePath: legacyURL.path + suffix)
+            if FileManager.default.fileExists(atPath: source.path) {
+                try FileManager.default.copyItem(at: source, to: URL(filePath: copyURL.path + suffix))
+            }
+        }
+
+        try copyRecords(fromWorkingCopy: copyURL, to: groupURL)
+    }
+
+    private static func copyRecords(fromWorkingCopy legacyURL: URL, to groupURL: URL) throws {
         // Kapsam sınırlı: container'lar fonksiyondan çıkınca bırakılır.
-        let legacy = try HabitStore.makeContainer(at: legacyURL, readOnly: true)
+        let legacy = try HabitStore.makeContainer(at: legacyURL)
         let group = try HabitStore.makeContainer(at: groupURL)
         let source = ModelContext(legacy)
         let target = ModelContext(group)
@@ -68,15 +87,19 @@ struct StoreMigrator {
 
         for entity in try source.fetch(FetchDescriptor<HabitEntity>()) where !existingIDs.contains(entity.id) {
             // Alanlar ham haliyle kopyalanıyor; domain'e çevirmek tanınmayan bir rengi maviye çevirirdi.
-            target.insert(HabitEntity(
+            let copy = HabitEntity(
                 id: entity.id,
                 name: entity.name,
                 details: entity.details,
                 icon: entity.icon,
                 colorRaw: entity.colorRaw,
                 createdAt: entity.createdAt,
-                completions: entity.completionDates
-            ))
+                completionDays: entity.completionDays
+            )
+            // Yedek alan ve dönüşüm işareti de aynen taşınır.
+            copy.completionDates = entity.completionDates
+            copy.daysMigrated = entity.daysMigrated
+            target.insert(copy)
         }
         try target.save()
     }
