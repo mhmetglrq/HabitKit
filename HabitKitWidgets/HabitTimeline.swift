@@ -22,11 +22,39 @@ struct HabitEntry: TimelineEntry {
     /// Today widget'ının sırası: duraklatılanlar sonda.
     var habitsForToday: [Habit] { WidgetRules.todayOrder(habits, today: date) }
 
+    /// Bu haftanın kilimi; uygulamadaki kartla aynı kural, canlı hesaplanır.
+    var kilim: KilimWeek {
+        let calendar = Calendar.current
+        let today = CalendarDay(date, timeZone: calendar.timeZone)
+        return KilimWeaver.week(
+            starting: KilimWeaver.weekStart(containing: today, firstWeekday: calendar.firstWeekday),
+            habits: habits, today: today, firstWeekday: calendar.firstWeekday, timeZone: calendar.timeZone
+        )
+    }
+
     static let placeholder = HabitEntry(date: .now, habits: WidgetPreviewData.habits)
 }
 
 private func makeTimeline(_ make: (Date) -> HabitEntry) -> Timeline<HabitEntry> {
-    Timeline(entries: WidgetRules.entryDates(now: .now).map(make), policy: .atEnd)
+    Timeline(entries: WidgetRules.entryDates(now: WidgetClock.now).map(make), policy: .atEnd)
+}
+
+/// Widget'ın "şimdi"si.
+enum WidgetClock {
+    static var now: Date {
+        #if DEBUG
+        // Ekran görüntüleri için: App Group'taki "debug-today" dosyasında yyyy-MM-dd varsa o günün
+        // şu anki saati. Release'te yok; dosya yoksa gerçek zaman.
+        if let url = FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: HabitStore.appGroupIdentifier)?
+            .appending(path: "Library/Application Support/debug-today"),
+           let text = try? String(contentsOf: url, encoding: .utf8),
+           let day = CalendarDay(string: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            return day.date().addingTimeInterval(Date.now.timeIntervalSince(Calendar.current.startOfDay(for: .now)))
+        }
+        #endif
+        return .now
+    }
 }
 
 /// Küçük ve dairesel widget: kullanıcı alışkanlık seçebilir.
@@ -37,7 +65,7 @@ struct SingleHabitProvider: AppIntentTimelineProvider {
         let habits = await WidgetData.habits()
         // Galerideki önizleme boş kalmasın.
         if context.isPreview && habits.isEmpty { return .placeholder }
-        return HabitEntry(date: .now, habits: habits, selectedID: configuration.habit?.id)
+        return HabitEntry(date: WidgetClock.now, habits: habits, selectedID: configuration.habit?.id)
     }
 
     func timeline(for configuration: SelectHabitIntent, in context: Context) async -> Timeline<HabitEntry> {
@@ -53,7 +81,7 @@ struct HabitListProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (HabitEntry) -> Void) {
         Task {
             let habits = await WidgetData.habits()
-            completion(context.isPreview && habits.isEmpty ? .placeholder : HabitEntry(date: .now, habits: habits))
+            completion(context.isPreview && habits.isEmpty ? .placeholder : HabitEntry(date: WidgetClock.now, habits: habits))
         }
     }
 

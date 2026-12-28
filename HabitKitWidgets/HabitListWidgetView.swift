@@ -121,25 +121,44 @@ private struct LargeView: View {
             EmptyWidgetView(foreground: .white)
                 .containerBackground(for: .widget) { Color.summarySurface }
         } else {
-            let summary = WeekSummary.make(habits: entry.habits, today: entry.date)
+            let kilim = entry.kilim
+            let message = KilimWeaver.message(week: kilim, done: entry.completedToday,
+                                              expected: entry.expectedToday, today: entry.date)
             let (shown, overflow) = WidgetRules.visible(entry.habitsForToday, limit: 6)
             VStack(alignment: .leading, spacing: 12) {
+                // 7 günlük sütunların yerine bu haftanın kilimi; uygulamadaki çizimin aynısı.
                 Link(destination: DeepLink.home.url) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .firstTextBaseline) {
+                    HStack(alignment: .top, spacing: 14) {
+                        KilimGrid(week: kilim, unwovenOpacity: 0.2, isAccented: isAccented,
+                                  accentedUnwovenOpacity: accentedEmptyOpacity)
+                        VStack(alignment: .leading, spacing: 2) {
                             Text("\(entry.completedToday) of \(entry.expectedToday)")
-                                .font(.system(size: 28, weight: .heavy).width(.expanded))
+                                .font(.system(size: 26, weight: .heavy).width(.expanded))
+                                .minimumScaleFactor(0.7)
+                                .lineLimit(1)
                                 .widgetAccentable()
-                            Spacer()
+                            Text("woven")
+                                .font(.system(.headline, weight: .heavy).width(.expanded))
+                            Spacer(minLength: 6)
+                            Text(message)
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.72))
+                                .lineLimit(4)
+                                .minimumScaleFactor(0.8)
                             Text(entry.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.7))
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.white.opacity(0.6))
+                                .padding(.top, 4)
                         }
-                        WidgetWeekColumns(summary: summary)
+                        // NEDEN sabit genişlik? Kilim kalan genişliğin tamamını alsın; metin dar sütunda kırılır.
+                        .frame(width: 112, alignment: .leading)
+                        .frame(maxHeight: .infinity, alignment: .topLeading)
                     }
                     .foregroundStyle(.white)
+                    .frame(maxHeight: .infinity, alignment: .top)
                 }
-                .accessibilityLabel("\(entry.completedToday) of \(entry.expectedToday) done today")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(entry.completedToday) of \(entry.expectedToday) woven today. This week's kilim, \(kilim.pattern.name), \(kilim.wovenCount) of \(KilimWeek.cellCount) squares. \(message)")
 
                 buttons(shown)
                     .frame(height: shown.count > 3 ? 112 : 76)

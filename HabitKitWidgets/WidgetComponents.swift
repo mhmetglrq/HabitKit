@@ -75,54 +75,6 @@ struct SevenDayDots: View {
     }
 }
 
-/// Büyük widget'taki 7 günlük sütunlar. Uygulamadaki WeekColumns'tan farkı tinted görünüm:
-/// orada boş dilimlerin opak zemini kalkar, dilimler opaklıkla ayrılır.
-struct WidgetWeekColumns: View {
-    let summary: WeekSummary
-
-    @Environment(\.isAccented) private var isAccented
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(summary.days) { day in
-                let isToday = day.id == summary.today?.id
-                VStack(spacing: 5) {
-                    column(day, isToday: isToday)
-                    Text(day.date, format: .dateTime.weekday(.abbreviated))
-                        .font(.caption2.weight(isToday ? .heavy : .semibold))
-                        .foregroundStyle(.white.opacity(isToday ? 1 : 0.7))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func column(_ day: WeekSummary.Day, isToday: Bool) -> some View {
-        let count = max(day.expectedCount, 1)
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        // Dilimler arası ince boşluk: aynı renkli komşu dilimler birbirinden ayrılsın.
-        return VStack(spacing: isAccented ? 1.5 : 2) {
-            ForEach((0..<count).reversed(), id: \.self) { slot in
-                let done = slot < day.completedColors.count
-                if isAccented {
-                    Rectangle()
-                        .fill(.white.opacity(done ? 1 : accentedEmptyOpacity))
-                        .widgetAccentable(done)
-                } else {
-                    Rectangle().fill(done ? day.completedColors[slot].field : Color.summaryEmpty)
-                }
-            }
-        }
-        .clipShape(shape)
-        .overlay {
-            if isToday { shape.strokeBorder(.white, lineWidth: 2) }
-        }
-    }
-}
-
 /// Hiç alışkanlık yokken; dokununca uygulamada form açılır.
 struct EmptyWidgetView: View {
     var foreground: Color = .primary
