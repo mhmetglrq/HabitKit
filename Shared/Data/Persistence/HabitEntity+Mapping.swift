@@ -22,16 +22,18 @@ extension HabitEntity {
         setPauses(habit.pauses)
     }
 
-    // completionDates'e yazılmaz: V1'den kalan yedek, dokunulmadan kalır.
+    /// Sadece formda düzenlenen alanlar.
+    // NEDEN günler ve duraklatmalar yok? Form açıkken widget ya da bildirim başka bir context'ten
+    // gün işaretleyebiliyor; formdaki eski kopya kaydedilince bu işaretler eziliyordu. Günler
+    // toggleCompletion, duraklatmalar setPauses ile yazılır. completionDates'e de yazılmaz:
+    // V1'den kalan yedek, dokunulmadan kalır.
     func update(from habit: Habit) {
         name = habit.name
         details = habit.details
         icon = habit.icon
         colorRaw = habit.color.rawValue
-        completionDays = habit.completedDays.sorted().map(\.string)
         setReminder(habit.reminder)
         weeklyTarget = habit.goal.weeklyTarget
-        setPauses(habit.pauses)
     }
 
     private func setReminder(_ reminder: Reminder?) {

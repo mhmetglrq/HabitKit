@@ -46,7 +46,11 @@ final class FakeHabitRepository: HabitRepository {
     func saveHabit(_ habit: Habit) async throws {
         try await passGate()
         if let index = storedHabits.firstIndex(where: { $0.id == habit.id }) {
-            storedHabits[index] = habit
+            // Gerçek repository gibi: günler ve duraklatmalar korunur.
+            var updated = habit
+            updated.completedDays = storedHabits[index].completedDays
+            updated.pauses = storedHabits[index].pauses
+            storedHabits[index] = updated
         } else {
             storedHabits.append(habit)
         }
