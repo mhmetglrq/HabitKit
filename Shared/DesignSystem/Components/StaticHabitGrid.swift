@@ -59,6 +59,16 @@ struct StaticHabitGrid: View {
         }
     }
 
+    /// Verilen alana sığan en çok hafta: hücreler yüksekliğe göre boyutlanır, sütunlar genişliği doldurur.
+    /// En az 1 hafta.
+    static func weeksToFill(width: CGFloat, height: CGFloat, gapRatio: CGFloat = 0.28) -> Int {
+        guard width > 0, height > 0 else { return 1 }
+        let cell = height / (7 + 6 * gapRatio)
+        // genişlik = hafta × hücre + (hafta − 1) × boşluk  →  hafta = (genişlik + boşluk) / (hücre + boşluk)
+        let gap = cell * gapRatio
+        return max(1, Int(((width + gap) / (cell + gap)).rounded(.down)))
+    }
+
     /// Her sütun bir hafta (7 gün, haftanın ilk gününden başlar). Bu haftanın gelecek günleri nil.
     static func columns(weeks: Int, today: Date, calendar: Calendar) -> [[Date?]] {
         let todayStart = calendar.startOfDay(for: today)
