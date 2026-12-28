@@ -13,6 +13,7 @@
   "files": [
     { "path": "HabitKitWidgetsExtension.entitlements" },
     { "kind": "folder", "path": "HabitKit", "target-membership": [ "HabitKit" ] },
+    { "kind": "folder", "path": "Shared", "target-membership": [ "HabitKit", "HabitKitWidgetsExtension" ] },
     { "kind": "folder", "path": "HabitKitTests", "target-membership": [ "HabitKitTests" ] },
     { "kind": "folder", "path": "HabitKitUITests", "target-membership": [ "HabitKitUITests" ] },
     {
@@ -193,6 +194,7 @@
         "SKIP_INSTALL": "YES",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",
