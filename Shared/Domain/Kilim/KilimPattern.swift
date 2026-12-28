@@ -10,6 +10,12 @@ nonisolated struct KilimPattern: Equatable, Identifiable, Sendable {
     static let columns = 9
     static let rows = 7
 
+    /// Satırın dokunma sırası: ortadan kenarlara. N kare dokunduysa bu dizinin ilk N sütunu dolu.
+    // NEDEN ortadan? Desenler ortaya göre simetrik; yarım satır da dengeli görünsün.
+    static let weaveOrder = [4, 3, 5, 2, 6, 1, 7, 0, 8]
+    /// `weaveRank[sütun]`: o sütunun satırda kaçıncı dokunduğu (0 = ilk).
+    static let weaveRank: [Int] = (0..<columns).map { column in weaveOrder.firstIndex(of: column)! }
+
     let id: String
     let name: String
     /// `cells[row][column]`; satır 0 en alttaki satır, yani haftanın ilk günü.

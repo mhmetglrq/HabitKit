@@ -16,7 +16,12 @@ struct KilimCard: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var banner: KilimCelebration?
+    /// Hafta bitince birkaç saniye başlık "Kilim complete!", metin sarı.
+    @State private var weekHighlight: KilimCelebration?
+
+    private var title: String {
+        weekHighlight != nil ? "Kilim complete!" : "\(done) of \(expected) woven"
+    }
 
     var body: some View {
         // NEDEN AnyLayout? En büyük yazı boyutlarında metin kilimin yanına sığmıyor; altına geçiyor.
@@ -24,18 +29,20 @@ struct KilimCard: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
 
+        // Kilimin üstünü hiçbir şey örtmez; kutlama karelerde ışık dalgası ve metinde.
         layout {
             KilimGrid(week: week, unwovenOpacity: 0.2, celebration: celebration)
                 .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 190)
             VStack(alignment: .leading, spacing: 10) {
-                Text("\(done) of \(expected) woven")
+                Text(title)
                     .displayFont(.title2)
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
                 Spacer(minLength: 0)
                 Text(message)
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.72))
+                    .font(.subheadline.weight(weekHighlight != nil ? .semibold : .regular))
+                    .foregroundStyle(weekHighlight != nil ? HabitColor.yellow.field : .white.opacity(0.72))
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.opacity)
             }
@@ -44,31 +51,31 @@ struct KilimCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.summarySurface, in: .rect(cornerRadius: Radius.card, style: .continuous))
-        .overlay(alignment: .bottom) {
-            if let banner {
-                CelebrationBanner(kind: banner.kind)
-                    .padding(12)
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
-            }
-        }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: message)
-        // Hafif haptik her dokunuşta; satır bitince orta, hafta bitince başarı.
+        // Reduce Motion'da metin geçişsiz değişir.
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: message)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: weekHighlight)
+        // Hafif haptik her dokunuşta; satır bitince orta, hafta bitince belirgin (güçlü vuruş ve başarı).
         .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: weaveFeedback)
         .sensoryFeedback(trigger: celebration) { _, new in
             switch new?.kind {
-            case .week: .success
+            case .week: .impact(weight: .heavy, intensity: 1)
             case .row: .impact(weight: .medium)
             case nil: nil
             }
         }
+        .sensoryFeedback(trigger: celebration) { _, new in
+            new?.kind == .week ? .success : nil
+        }
         .onChange(of: celebration) { _, new in
             guard let new else { return }
-            withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.35)) { banner = new }
+            announce(new)
+            guard new.kind == .week else { return }
+            weekHighlight = new
             Task {
-                try? await Task.sleep(for: .seconds(new.kind == .week ? 3 : 1.6))
+                try? await Task.sleep(for: .seconds(3))
                 // Bu arada yeni bir kutlama geldiyse onu kapatma.
-                guard banner?.id == new.id else { return }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { banner = nil }
+                guard weekHighlight?.id == new.id else { return }
+                weekHighlight = nil
             }
         }
         .accessibilityElement(children: .ignore)
@@ -78,26 +85,12 @@ struct KilimCard: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("KilimCard")
     }
-}
 
-/// Satır için küçük, hafta için belirgin kutlama.
-private struct CelebrationBanner: View {
-    let kind: KilimCelebration.Kind
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: kind == .week ? "sparkles" : "checkmark.circle.fill")
-                .symbolEffect(.bounce, options: .nonRepeating, isActive: !reduceMotion)
-            Text(kind == .week ? "Kilim complete!" : "Row woven")
-        }
-        .font(kind == .week ? .headline : .subheadline.weight(.semibold))
-        .foregroundStyle(Color.summarySurface)
-        .padding(.horizontal, kind == .week ? 18 : 12)
-        .padding(.vertical, kind == .week ? 12 : 7)
-        .background(kind == .week ? HabitColor.yellow.field : Color.white, in: .capsule)
-        .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
-        .accessibilityIdentifier(kind == .week ? "kilim-week-celebration" : "kilim-row-celebration")
+    private func announce(_ celebration: KilimCelebration) {
+        let text = celebration.kind == .week ? "Kilim complete! \(message)" : message
+        var announcement = AttributedString(text)
+        announcement.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(announcement).post()
     }
 }
 

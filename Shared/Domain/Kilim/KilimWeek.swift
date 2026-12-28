@@ -18,8 +18,9 @@ nonisolated struct KilimWeek: Equatable, Identifiable, Sendable {
     static let cellCount = KilimPattern.columns * KilimPattern.rows
     var isComplete: Bool { rows.allSatisfy { $0 == KilimPattern.columns } }
 
+    /// Satırlar ortadan kenarlara dokunur; saklanan veri sadece kare sayısı.
     func isWoven(row: Int, column: Int) -> Bool {
-        column < rows[row]
+        KilimPattern.weaveRank[column] < rows[row]
     }
 
     func day(at row: Int) -> CalendarDay { weekStart.adding(days: row) }
@@ -84,6 +85,25 @@ nonisolated enum KilimWeaver {
         let expected = calculators.filter { $0.isExpected(on: day) }.count
         let done = calculators.filter { $0.habit.completedDays.contains(day) }.count
         return cells(done: done, expected: expected, dayEnded: day < today)
+    }
+
+    /// Kilim kartındaki ve büyük widget'taki cümle.
+    static func message(week: KilimWeek, done: Int, expected: Int, today: Date) -> String {
+        let weekday = today.formatted(.dateTime.weekday(.wide))
+        if week.isComplete { return "This week's kilim is complete." }
+        if expected == 0 { return "Nothing due today. This row fills in when the day ends." }
+        if done >= expected { return "\(weekday)'s row is woven." }
+        return "Finish \(expected - done) more to complete \(weekday)'s row."
+    }
+
+    /// Bugün yapılan ve beklenen alışkanlık sayısı ("2 of 3 woven").
+    static func progress(habits: [Habit], today: CalendarDay, firstWeekday: Int,
+                         timeZone: TimeZone = .current) -> (done: Int, expected: Int) {
+        let done = habits.filter { $0.completedDays.contains(today) }.count
+        let expected = habits.filter {
+            StreakCalculator(habit: $0, today: today, firstWeekday: firstWeekday, timeZone: timeZone).isExpected(on: today)
+        }.count
+        return (done, expected)
     }
 
     /// O hafta herhangi bir alışkanlık işaretlenmiş mi.

@@ -61,6 +61,22 @@ struct KilimRuleTests {
         #expect(KilimWeaver.cells(done: done, expected: expected, dayEnded: false) == cells)
     }
 
+    @Test("Rows weave from the center out: 4, 3, 5, 2, 6, 1, 7, 0, 8")
+    func weaveFromCenter() {
+        #expect(KilimPattern.weaveOrder == [4, 3, 5, 2, 6, 1, 7, 0, 8])
+        func woven(_ count: Int) -> [Int] {
+            let week = KilimWeek(weekStart: weekStart, patternID: "eye", rows: Array(repeating: count, count: 7))
+            return (0..<9).filter { week.isWoven(row: 2, column: $0) }
+        }
+        #expect(woven(0) == [])
+        #expect(woven(1) == [4])
+        #expect(woven(2) == [3, 4])
+        #expect(woven(3) == [3, 4, 5])
+        #expect(woven(6) == [1, 2, 3, 4, 5, 6])
+        #expect(woven(8) == [0, 1, 2, 3, 4, 5, 6, 7])
+        #expect(woven(9) == Array(0..<9))
+    }
+
     @Test("A day with nothing expected is woven only after it ends")
     func nothingExpected() {
         #expect(KilimWeaver.cells(done: 0, expected: 0, dayEnded: true) == 9)

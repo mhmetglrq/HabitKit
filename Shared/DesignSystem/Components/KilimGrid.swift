@@ -4,8 +4,10 @@
 //
 
 import SwiftUI
+import WidgetKit
 
-/// 9 × 7 kilim. En alttaki satır haftanın ilk günü; satırlar soldan sağa dokunur.
+/// 9 × 7 kilim. En alttaki satır haftanın ilk günü; satırlar ortadan kenarlara dokunur.
+/// Uygulama ve büyük widget aynı çizimi kullanır.
 struct KilimGrid: View {
     let week: KilimWeek
     /// Dokunmamış karenin desen rengi üzerindeki opaklığı: koyu kartta düşük, açık kartta biraz daha yüksek.
@@ -13,9 +15,15 @@ struct KilimGrid: View {
     /// Kareler arası boşluğun kare boyuna oranı.
     var gapRatio: CGFloat = 0.2
     var celebration: KilimCelebration?
+    /// Widget'ın tinted ve clear görünümü: renk yok, dokunmuş/dokunmamış ayrımı opaklıkla.
+    var isAccented = false
+    var accentedUnwovenOpacity: Double = 0.25
 
     private let columns = KilimPattern.columns
     private let rows = KilimPattern.rows
+
+    /// Köşe yuvarlaklığının kare boyuna oranı.
+    static let cornerRatio: CGFloat = 0.25
 
     var body: some View {
         GeometryReader { proxy in
@@ -28,11 +36,13 @@ struct KilimGrid: View {
                             KilimCell(
                                 color: week.pattern.color(row: row, column: column).field,
                                 isWoven: week.isWoven(row: row, column: column),
-                                column: column,
-                                unwovenOpacity: unwovenOpacity,
+                                size: cell,
+                                weaveRank: KilimPattern.weaveRank[column],
+                                unwovenOpacity: isAccented ? accentedUnwovenOpacity : unwovenOpacity,
+                                isAccented: isAccented,
                                 celebration: celebration,
                                 celebrates: celebrates(row: row),
-                                celebrationDelay: celebrationDelay(row: row, column: column)
+                                waveDelay: waveDelay(row: row, column: column)
                             )
                             .frame(width: cell, height: cell)
                         }
@@ -52,27 +62,34 @@ struct KilimGrid: View {
         return celebration.kind == .week || celebration.row == row
     }
 
-    // Satır kutlaması soldan sağa, hafta kutlaması alttan yukarı çapraz bir dalga.
-    private func celebrationDelay(row: Int, column: Int) -> Double {
-        celebration?.kind == .week ? Double(row + column) * 0.035 : Double(column) * 0.03
+    // Işık dalgası dokuma gibi ortadan yayılır; hafta kutlamasında alttan yukarı da ilerler.
+    private func waveDelay(row: Int, column: Int) -> Double {
+        let rank = Double(KilimPattern.weaveRank[column])
+        return celebration?.kind == .week ? (Double(row) * 2 + rank) * 0.035 : rank * 0.045
     }
 }
 
 private struct KilimCell: View {
     let color: Color
     let isWoven: Bool
-    let column: Int
+    let size: CGFloat
+    let weaveRank: Int
     let unwovenOpacity: Double
+    let isAccented: Bool
     let celebration: KilimCelebration?
     let celebrates: Bool
-    let celebrationDelay: Double
+    let waveDelay: Double
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scale: CGFloat = 1
+    @State private var glow: Double = 0
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(color.opacity(isWoven ? 1 : unwovenOpacity))
+        let shape = RoundedRectangle(cornerRadius: size * KilimGrid.cornerRatio, style: .continuous)
+        shape
+            .fill((isAccented ? Color.white : color).opacity(isWoven ? 1 : unwovenOpacity))
+            .widgetAccentable(isAccented && isWoven)
+            .overlay { shape.fill(.white.opacity(glow)) }
             // NEDEN kare başına animasyon? Hızlı arka arkaya işaretlemede her kare kendi son durumuna
             // doğru yeniden hedeflenir; ortak bir zamanlayıcı yok, sayı hep veriden geliyor.
             .animation(colorAnimation, value: isWoven)
@@ -80,27 +97,38 @@ private struct KilimCell: View {
             // NEDEN keyframeAnimator değil? Kare başına keyframe zaman çizelgesi 63 karede (koleksiyonda
             // yüzlercesinde) uygulamayı sürekli "animasyonda" tutuyordu. Burada sadece değişen kare çalışır.
             .onChange(of: isWoven) { _, woven in
-                if woven { pop(to: 1.2, after: weaveDelay) }
+                if woven { pop(after: weaveDelay) }
             }
             .onChange(of: celebration?.id) { _, id in
-                if id != nil, celebrates { pop(to: 1.25, after: celebrationDelay + 0.25) }
+                if id != nil, celebrates { shine(after: waveDelay) }
             }
     }
 
-    /// Kısa bir sıçrama; Reduce Motion'da yok. Arka arkaya gelirse son çağrı geçerli, sonunda hep 1.
-    private func pop(to peak: CGFloat, after delay: Double) {
+    private var weaveDelay: Double { Double(weaveRank) * 0.03 }
+
+    private var colorAnimation: Animation? {
+        guard !reduceMotion else { return nil }
+        return isWoven ? .easeOut(duration: 0.22).delay(weaveDelay) : .easeIn(duration: 0.15)
+    }
+
+    /// Dokununca kısa bir sıçrama; Reduce Motion'da yok. Arka arkaya gelirse son çağrı geçerli, sonunda hep 1.
+    private func pop(after delay: Double) {
         guard !reduceMotion else { return }
         withAnimation(.spring(duration: 0.14).delay(delay)) {
-            scale = peak
+            scale = 1.2
         } completion: {
             withAnimation(.spring(duration: 0.3, bounce: 0.5)) { scale = 1 }
         }
     }
 
-    private var weaveDelay: Double { Double(column) * 0.03 }
-
-    private var colorAnimation: Animation? {
-        guard !reduceMotion else { return nil }
-        return isWoven ? .easeOut(duration: 0.22).delay(weaveDelay) : .easeIn(duration: 0.15)
+    /// Kutlamadaki ışık dalgası; Reduce Motion'da yok.
+    private func shine(after delay: Double) {
+        guard !reduceMotion else { return }
+        // Yeni dokunan karelerin rengi otursun, dalga ondan sonra geçsin.
+        withAnimation(.easeOut(duration: 0.16).delay(delay + 0.3)) {
+            glow = 0.75
+        } completion: {
+            withAnimation(.easeIn(duration: 0.4)) { glow = 0 }
+        }
     }
 }

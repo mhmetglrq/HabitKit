@@ -57,26 +57,16 @@ final class HabitListViewModel {
 
     /// Bugün yapılan ve beklenen alışkanlık sayısı ("2 of 3 woven").
     var todayProgress: (done: Int, expected: Int) {
-        let day = todayDay
-        let done = habits.filter { $0.completedDays.contains(day) }.count
-        let expected = habits.filter {
-            StreakCalculator(habit: $0, today: day, firstWeekday: calendar.firstWeekday, timeZone: calendar.timeZone)
-                .isExpected(on: day)
-        }.count
-        return (done, expected)
+        KilimWeaver.progress(habits: habits, today: todayDay, firstWeekday: calendar.firstWeekday,
+                             timeZone: calendar.timeZone)
     }
 
     var firstWeekday: Int { calendar.firstWeekday }
 
     /// Kilim kartındaki cümle.
     var kilimMessage: String {
-        let week = currentKilim
         let (done, expected) = todayProgress
-        let weekday = today.formatted(.dateTime.weekday(.wide))
-        if week.isComplete { return "This week's kilim is complete." }
-        if expected == 0 { return "Nothing due today. This row fills in when the day ends." }
-        if done >= expected { return "\(weekday)'s row is woven." }
-        return "Finish \(expected - done) more to complete \(weekday)'s row."
+        return KilimWeaver.message(week: currentKilim, done: done, expected: expected, today: today)
     }
 
     var canAddHabit: Bool {
