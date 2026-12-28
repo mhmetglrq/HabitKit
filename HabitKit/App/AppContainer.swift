@@ -17,7 +17,10 @@ final class AppContainer {
     let viewModelFactory: ViewModelFactory
 
     init(inMemory: Bool = false){
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: inMemory)
+        // NEDEN .none? App Group entitlement'ı varken varsayılan (.automatic) store'u kendiliğinden
+        // grup container'ına koyuyor; mevcut kullanıcıların uygulama container'ındaki verisi
+        // görünmez olurdu. Taşıma ayrı ve kontrollü bir migration adımında yapılacak.
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: inMemory, groupContainer: .none)
 
         do {
             modelContainer = try ModelContainer(
