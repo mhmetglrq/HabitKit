@@ -31,7 +31,7 @@ struct WeekSummaryCard: View {
     }
 
     private var subtitle: some View {
-        Text("This week")
+        Text("Last 7 days")
             .font(.subheadline)
             .foregroundStyle(.white.opacity(0.65))
     }

@@ -64,8 +64,11 @@ struct HabitDetailView: View {
         .environment(\.colorScheme, .light)
         .toolbarColorScheme(.light, for: .navigationBar)
         // NEDEN sistem bar'ı? Kendi geri butonumuzu yazsaydık kenardan kaydırarak geri
-        // dönme hareketi bozulurdu. Bar'ın zemini gizli, butonlar mürekkep renginde.
-        .toolbarBackground(.hidden, for: .navigationBar)
+        // dönme hareketi bozulurdu. Bar'ın zemini alan rengiyle opak: kaydırılan içerik
+        // durum çubuğunun ve butonların arkasında görünmesin.
+        .toolbarBackground(field, for: .navigationBar)
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        .scrollEdgeEffectHidden(true, for: .top)
         .navigationBarTitleDisplayMode(.inline)
         .tint(ink)
         .toolbar {

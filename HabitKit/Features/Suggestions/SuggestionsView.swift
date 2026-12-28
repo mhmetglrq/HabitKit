@@ -68,10 +68,10 @@ struct SuggestionsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Your goal, optional")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondaryText)
                     .accessibilityHidden(true)
                 TextField("Your goal, optional", text: $viewModel.goal,
-                          prompt: Text("Sleep better"), axis: .vertical)
+                          prompt: Text("e.g. Sleep better"), axis: .vertical)
                     .font(.title3.weight(.bold))
                     .lineLimit(1...4)
                     .focused($isGoalFocused)
@@ -82,7 +82,7 @@ struct SuggestionsView: View {
                 if !viewModel.goal.isEmpty {
                     Text("\(viewModel.goal.count)/\(viewModel.goalLimit)")
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(viewModel.goal.count >= viewModel.goalLimit ? .orange : .secondary)
+                        .foregroundStyle(viewModel.goal.count >= viewModel.goalLimit ? Color.orange : Color.secondaryText)
                         .accessibilityLabel("\(viewModel.goal.count) of \(viewModel.goalLimit) characters")
                 }
             }
@@ -106,7 +106,7 @@ struct SuggestionsView: View {
         case .idle:
             Text("Leave the goal empty for general ideas. Habits you already track won't be suggested again.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondaryText)
                 .padding(.horizontal, 4)
 
         case .loading:

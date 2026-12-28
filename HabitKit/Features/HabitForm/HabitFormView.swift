@@ -21,8 +21,6 @@ struct HabitFormView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 36) {
-                topBar(ink: ink, field: field)
-
                 VStack(alignment: .leading, spacing: 20) {
                     HabitIcon(name: viewModel.icon)
                         .font(.system(size: iconSize, weight: .regular))
@@ -44,9 +42,20 @@ struct HabitFormView: View {
             }
             .foregroundStyle(ink)
             .padding(.horizontal, 20)
+            .padding(.top, 20)
             .padding(.bottom, 32)
         }
         .scrollDismissesKeyboard(.immediately)
+        // NEDEN kaydırmanın dışında? Cancel/Save her an erişilebilir kalsın; zemini opak,
+        // içerik altından geçerken görünmüyor.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            topBar(ink: ink, field: field)
+                .foregroundStyle(ink)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+                .background(field)
+        }
+        .opaqueTopEdge(field)
         .background(field.ignoresSafeArea())
         .animation(.snappy, value: viewModel.color)
         .animation(.snappy, value: viewModel.showsAllIcons)
@@ -94,7 +103,7 @@ struct HabitFormView: View {
             .fixedSize()
             .disabled(!viewModel.canSave)
         }
-        .padding(.top, 16)
+        .padding(.top, 8)
     }
 
     private func iconSection(ink: Color, field: Color) -> some View {

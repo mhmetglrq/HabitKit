@@ -28,6 +28,7 @@ struct HabitListView: View {
                 // NEDEN gizli? Tasarımda başlık ve butonlar içerikle birlikte kayıyor.
                 // Bar sadece bu ekranda gizli; detaya geçince sistemin geri butonu görünür.
                 .toolbar(.hidden, for: .navigationBar)
+                .opaqueTopEdge(.appBackground)
                 .navigationTitle("Today")
                 .navigationDestination(for: Habit.self) { habit in
                     HabitDetailView(viewModel: factory.makeDetailViewModel(habit: habit))
@@ -139,7 +140,7 @@ struct HabitListView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(viewModel.today, format: .dateTime.weekday(.wide).day().month(.wide))
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondaryText)
                 Text("Today")
                     .displayFont(.largeTitle)
                     .accessibilityAddTraits(.isHeader)

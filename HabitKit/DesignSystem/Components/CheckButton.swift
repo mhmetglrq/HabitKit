@@ -20,9 +20,12 @@ struct CheckButton: View {
     var body: some View {
         Button(action: action) {
             let shape = RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+            // Yapılmadıysa tik yok, sadece boş çerçeve: tik "yapıldı" anlamına geliyor;
+            // çerçeveli tik kullanıcıya zaten işaretlenmiş gibi görünüyordu.
             Image(systemName: "checkmark")
                 .font(.system(size: size * 0.38, weight: .bold))
-                .foregroundStyle(isCompleted ? field : ink)
+                .foregroundStyle(field)
+                .opacity(isCompleted ? 1 : 0)
                 .frame(width: size, height: size)
                 .background {
                     if isCompleted {

@@ -25,7 +25,7 @@ struct MessageCard<Actions: View>: View {
                     .accessibilityAddTraits(.isHeader)
                 Text(message)
                     .font(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(spacing: 10) { actions }

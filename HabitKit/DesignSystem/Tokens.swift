@@ -68,6 +68,9 @@ extension Color {
     static var summaryEmpty: Color { Color(hex: 0x2A2D36) }
     /// Ana zemin üzerindeki açık kartlar ve ikincil butonlar.
     static var surface: Color { .dynamic(light: 0xFFFFFF, dark: 0x1A1C22) }
+    /// Ana zemin ve açık kartlar üzerindeki ikincil metin. Sistem .secondary'si bu zeminlerde
+    /// yeterince kontrast vermiyordu.
+    static var secondaryText: Color { .dynamic(light: 0x565C68, dark: 0xA5AAB5) }
 }
 
 enum Radius {
