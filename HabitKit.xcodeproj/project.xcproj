@@ -78,6 +78,7 @@
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE[config=Debug]": "Config/Debug-Info.plist",
         "INFOPLIST_FILE[config=Release]": "Config/Release-Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Kilim",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
@@ -180,7 +181,7 @@
         "DEVELOPMENT_TEAM": "M6J54KQ7PG",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "HabitKitWidgets/Info.plist",
-        "INFOPLIST_KEY_CFBundleDisplayName": "HabitKitWidgets",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Kilim",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",
         "IPHONEOS_DEPLOYMENT_TARGET": "26.0",
         "LD_RUNPATH_SEARCH_PATHS": [

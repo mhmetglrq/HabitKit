@@ -81,7 +81,7 @@ struct HabitFormView: View {
             Button("Open Settings") { openNotificationSettings() }
             Button("Not now", role: .cancel) {}
         } message: {
-            Text("Turn on notifications for HabitKit in Settings to get reminders.")
+            Text("Turn on notifications for Kilim in Settings to get reminders.")
         }
         .animation(.snappy, value: viewModel.isReminderOn)
         .animation(.snappy, value: viewModel.isWeekly)
