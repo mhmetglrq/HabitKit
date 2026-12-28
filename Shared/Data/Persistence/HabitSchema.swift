@@ -80,9 +80,39 @@ enum HabitSchemaV2: VersionedSchema {
     }
 }
 
+/// Biten haftaların kilimleri. Alışkanlık modeli V2'deki ile aynı sınıf.
+// NEDEN alışkanlık aynı sınıf? Bu sürümde alışkanlıkta hiçbir alan değişmiyor; aynı tanımı
+// kullanmak, geçişin sadece yeni bir tablo eklemesi (lightweight) demek.
+enum HabitSchemaV3: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(3, 0, 0) }
+    static var models: [any PersistentModel.Type] { [HabitSchemaV2.HabitEntity.self, KilimWeekEntity.self] }
+
+    /// Biten bir haftanın kilimi; hafta bittikten sonra alışkanlık silinse ya da hedef değişse
+    /// de değişmesin diye saklanıyor.
+    @Model
+    final class KilimWeekEntity {
+        /// Haftanın ilk günü, `yyyy-MM-dd`.
+        var weekStart: String = ""
+        var patternID: String = ""
+        /// Gün başına dokunan kare (0...9); 0 = haftanın ilk günü.
+        var wovenCells: [Int] = []
+        var savedAt: Date = Date.now
+
+        init(weekStart: String, patternID: String, wovenCells: [Int], savedAt: Date = .now) {
+            self.weekStart = weekStart
+            self.patternID = patternID
+            self.wovenCells = wovenCells
+            self.savedAt = savedAt
+        }
+    }
+}
+
 enum HabitMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [HabitSchemaV1.self, HabitSchemaV2.self] }
-    static var stages: [MigrationStage] { [v1ToV2] }
+    static var schemas: [any VersionedSchema.Type] { [HabitSchemaV1.self, HabitSchemaV2.self, HabitSchemaV3.self] }
+    static var stages: [MigrationStage] { [v1ToV2, v2ToV3] }
+
+    // Sadece yeni tablo ekleniyor; mevcut kayıtlara dokunulmuyor.
+    static let v2ToV3 = MigrationStage.lightweight(fromVersion: HabitSchemaV2.self, toVersion: HabitSchemaV3.self)
 
     // NEDEN custom? Yeni alanlar varsayılanla lightweight eklenir ama günlerin Date'ten metne
     // dönüşümü veri işi. Dönüşüm sadece bu aşamaya bağlı değil: store her açıldığında

@@ -65,6 +65,17 @@ final class SchemaMigrationTests {
         return Dictionary(uniqueKeysWithValues: entities.map { ($0.id, ($0.name, $0.completionDates)) })
     }
 
+    /// V2 store'u V2 şemasıyla okur (V3 geçişinden önceki gerçek değerler).
+    private func readV2(_ url: URL) throws -> [Habit] {
+        let schema = Schema(versionedSchema: HabitSchemaV2.self)
+        let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
+        return try ModelContext(container).fetch(FetchDescriptor<HabitSchemaV2.HabitEntity>(sortBy: [SortDescriptor(\.createdAt)])).map { $0.toDomain() }
+    }
+
+    private func kilimWeeks(_ url: URL) throws -> [KilimWeekEntity] {
+        try ModelContext(HabitStore.makeContainer(at: url)).fetch(FetchDescriptor<KilimWeekEntity>())
+    }
+
     private func entities(_ url: URL) throws -> [HabitEntity] {
         try ModelContext(HabitStore.makeContainer(at: url)).fetch(FetchDescriptor<HabitEntity>(sortBy: [SortDescriptor(\.createdAt)]))
     }
@@ -145,6 +156,60 @@ final class SchemaMigrationTests {
             #expect(yoga.completedDays.max() == CalendarDay(year: 2026, month: 12, day: 28))
             #expect(yoga.completedDays.min() == CalendarDay(year: 2026, month: 8, day: 23))
         }
+    }
+
+    @Test("The V2 store from the simulator moves to V3 with habits, days, goals, pauses and reminders unchanged")
+    func v2ToV3() async throws {
+        let url = root.appending(path: "v2/HabitKit.store")
+        let v2Copy = root.appending(path: "v2-copy/HabitKit.store")
+        try fixture("v2-group", to: url)
+        try fixture("v2-group", to: v2Copy)
+        let before = try readV2(v2Copy)
+        #expect(before.count == 5)
+        #expect(before.contains { $0.goal == .timesPerWeek(3) })
+        #expect(before.contains { !$0.pauses.isEmpty })
+
+        let after = try await habits(url)
+
+        #expect(after == before)
+        let calendar = Calendar.current
+        let today = calendar.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 12))!
+        for (old, new) in zip(before, after) {
+            #expect(old.currentStreak(today: today) == new.currentStreak(today: today), "\(new.name)")
+            #expect(old.longestStreak(today: today) == new.longestStreak(today: today), "\(new.name)")
+        }
+        // Yeni tablo boş başlar ve yazılabilir.
+        #expect(try kilimWeeks(url).isEmpty)
+        let context = ModelContext(try HabitStore.makeContainer(at: url))
+        context.insert(KilimWeekEntity(weekStart: "2026-12-21", patternID: "eye", wovenCells: [9, 9, 9, 9, 9, 9, 9]))
+        try context.save()
+        #expect(try kilimWeeks(url).map(\.wovenCells) == [[9, 9, 9, 9, 9, 9, 9]])
+        #expect(try await habits(url) == before)
+    }
+
+    @Test("Real V1 stores reach V3 in one go", arguments: ["v1-group", "v1-legacy"])
+    func v1ToV3(fixtureName: String) async throws {
+        let url = root.appending(path: "\(fixtureName)-v3/HabitKit.store")
+        try fixture(fixtureName, to: url)
+        let after = try await habits(url)
+        #expect(!after.isEmpty)
+        #expect(try kilimWeeks(url).isEmpty)
+    }
+
+    @Test("Widget opening a V2 group store first moves it to V3 once; the app sees the same data")
+    func widgetOpensV2First() async throws {
+        let groupURL = locations.groupStore!
+        try fixture("v2-group", to: groupURL)
+        let v2Copy = root.appending(path: "v2-widget-copy/HabitKit.store")
+        try fixture("v2-group", to: v2Copy)
+        let before = try readV2(v2Copy)
+        try Data("1".utf8).write(to: locations.migrationMarker!)
+
+        let widgetURL = try #require(HabitStore.storeURL(for: .widget, locations: locations))
+        #expect(try await habits(widgetURL) == before)
+        let appURL = try #require(HabitStore.storeURL(for: .app, locations: locations))
+        #expect(appURL == widgetURL)
+        #expect(try await habits(appURL) == before)
     }
 
     @Test("Widget opening the store first migrates it once and correctly")

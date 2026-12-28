@@ -28,7 +28,7 @@ nonisolated struct StoreLocations: Sendable {
 
 enum HabitStore {
     static let appGroupIdentifier = "group.com.nevereverstudio.HabitKit"
-    static let schema = Schema(versionedSchema: HabitSchemaV2.self)
+    static let schema = Schema(versionedSchema: HabitSchemaV3.self)
 
     enum Role {
         /// Uygulama: gerekiyorsa migration'ı çalıştırır.

@@ -41,17 +41,96 @@ final class HabitKitUITests: XCTestCase {
     }
 
     @MainActor
-    func testAddingHabitShowsCardAndWeekSummary() throws {
+    func testAddingHabitShowsCardAndKilim() throws {
         let app = launchApp()
         XCTAssertTrue(app.staticTexts["No habits yet"].waitForExistence(timeout: 5))
 
         addHabit(named: "Running", in: app)
-        XCTAssertTrue(app.staticTexts["0 of 1 done"].exists)
+        let kilim = kilimCard(in: app)
+        XCTAssertTrue(kilim.waitForExistence(timeout: 5))
+        XCTAssertTrue(kilimValue(kilim).hasPrefix("0 of 1 woven today"))
 
         app.buttons["Mark as done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Completed"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.staticTexts["1 of 1 done"].exists)
+        XCTAssertTrue(kilimValue(kilim).hasPrefix("1 of 1 woven today"))
         attachScreenshot("List with one completed habit")
+    }
+
+    @MainActor
+    private func kilimCard(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "KilimCard").firstMatch
+    }
+
+    @MainActor
+    private func kilimValue(_ card: XCUIElement) -> String {
+        card.value as? String ?? ""
+    }
+
+    /// "… 24 of 63 squares …" içindeki dokunan kare sayısı.
+    @MainActor
+    private func wovenSquares(_ card: XCUIElement) -> Int? {
+        let value = kilimValue(card)
+        guard let range = value.range(of: #"(\d+) of 63 squares"#, options: .regularExpression) else { return nil }
+        return Int(value[range].split(separator: " ")[0])
+    }
+
+    @MainActor
+    func testKilimCountStaysRightWithRapidTaps() throws {
+        // Perşembe: Running ve Reading yapılmış, Water değil → bugünün satırı 6 kare.
+        let app = launchApp(extraArguments: ["-ui-testing-sample-data", "3", "-ui-testing-today", "2026-12-31"])
+        let kilim = kilimCard(in: app)
+        XCTAssertTrue(kilim.waitForExistence(timeout: 5))
+        let start = try XCTUnwrap(wovenSquares(kilim))
+        XCTAssertTrue(kilimValue(kilim).hasPrefix("2 of 3 woven today"))
+
+        let check = app.buttons["Mark as done"].firstMatch
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
+        // NEDEN ekrana göre nokta? Buton etiketi her dokunuşta değişiyor; butona bağlı koordinat
+        // her seferinde "Mark as done"u yeniden arardı. Hızlı dokunuşlar aynı noktaya düşsün.
+        let frame = check.frame
+        let point = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY))
+        for _ in 0..<5 { point.tap() }
+        // Tek sayıda dokunuş: Water yapıldı, satır 9 kareye çıktı.
+        let woven = NSPredicate(format: "value BEGINSWITH '3 of 3 woven today'")
+        expectation(for: woven, evaluatedWith: kilim)
+        waitForExpectations(timeout: 5)
+        XCTAssertEqual(wovenSquares(kilim), start + 3)
+
+        point.tap()
+        let back = NSPredicate(format: "value BEGINSWITH '2 of 3 woven today'")
+        expectation(for: back, evaluatedWith: kilim)
+        waitForExpectations(timeout: 5)
+        XCTAssertEqual(wovenSquares(kilim), start)
+    }
+
+    @MainActor
+    func testKilimCollectionShowsFinishedWeeks() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-sample-data", "3", "-ui-testing-today", "2026-12-31"])
+        let kilim = kilimCard(in: app)
+        XCTAssertTrue(kilim.waitForExistence(timeout: 5))
+        kilim.tap()
+
+        XCTAssertTrue(app.staticTexts["Your kilims"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "KilimCurrent").firstMatch.exists)
+        let weeks = app.descendants(matching: .any).matching(identifier: "KilimWeek")
+        XCTAssertTrue(weeks.firstMatch.waitForExistence(timeout: 5))
+        // Örnek verinin geçmişi uzun; en fazla son 12 biten hafta doldurulur.
+        // Tarih aralığının biçimi bölgeye göre değişiyor; desen adı ve günler yeterli.
+        let label = weeks.firstMatch.label
+        XCTAssertTrue(label.hasPrefix("Star, "), label)
+        XCTAssertTrue(label.contains("21") && label.contains("27"), label)
+        app.buttons["Close"].tap()
+        XCTAssertTrue(kilim.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testKilimCollectionIsEmptyInTheFirstWeek() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-sample-data", "fresh"])
+        let kilim = kilimCard(in: app)
+        XCTAssertTrue(kilim.waitForExistence(timeout: 5))
+        kilim.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "kilim-empty").firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "KilimWeek").firstMatch.exists)
     }
 
     @MainActor
@@ -67,7 +146,9 @@ final class HabitKitUITests: XCTestCase {
         attachScreenshot("Paywall at free limit")
 
         app.buttons["Not now"].tap()
-        XCTAssertTrue(app.staticTexts["0 of 3 done"].waitForExistence(timeout: 3))
+        let kilim = kilimCard(in: app)
+        XCTAssertTrue(kilim.waitForExistence(timeout: 3))
+        XCTAssertTrue(kilimValue(kilim).hasPrefix("0 of 3 woven today"))
         XCTAssertFalse(app.textFields["Name"].exists)
     }
 

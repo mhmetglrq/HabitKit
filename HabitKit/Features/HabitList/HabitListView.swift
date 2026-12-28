@@ -10,6 +10,7 @@ struct HabitListView: View {
     @State private var isShowingForm = false
     @State private var isShowingPaywall = false
     @State private var isShowingSuggestions = false
+    @State private var isShowingKilims = false
     @State private var path: [Habit] = []
 
     @Environment(ViewModelFactory.self) private var factory
@@ -55,6 +56,13 @@ struct HabitListView: View {
             if let suggestionsViewModel = factory.makeSuggestionsViewModel() {
                 SuggestionsView(viewModel: suggestionsViewModel)
             }
+        }
+        .sheet(isPresented: $isShowingKilims) {
+            KilimCollectionView(
+                current: viewModel.currentKilim,
+                past: viewModel.pastKilims,
+                today: CalendarDay(viewModel.today)
+            )
         }
         .task { await viewModel.load() }
         // Widget'lardan gelen adresler: detay, ana ekran ya da form.
@@ -118,7 +126,18 @@ struct HabitListView: View {
                 if viewModel.habits.isEmpty {
                     emptyState
                 } else {
-                    WeekSummaryCard(summary: viewModel.weekSummary)
+                    let progress = viewModel.todayProgress
+                    KilimCard(
+                        week: viewModel.currentKilim,
+                        done: progress.done,
+                        expected: progress.expected,
+                        message: viewModel.kilimMessage,
+                        celebration: viewModel.celebration,
+                        weaveFeedback: viewModel.weaveFeedback
+                    )
+                    .contentShape(.rect(cornerRadius: Radius.card))
+                    .onTapGesture { isShowingKilims = true }
+                    .accessibilityAction { isShowingKilims = true }
 
                     ForEach(viewModel.habits) { habit in
                         HabitCard(habit: habit, today: viewModel.today) {
@@ -223,6 +242,7 @@ struct HabitListView: View {
         isShowingForm = false
         isShowingPaywall = false
         isShowingSuggestions = false
+        isShowingKilims = false
 
         switch link {
         case .home:

@@ -16,10 +16,15 @@ final class ViewModelFactory {
     @ObservationIgnored private let addHabitUseCase: AddHabitUseCase
     @ObservationIgnored private let suggestionService: HabitSuggestionService?
     @ObservationIgnored private let notificationPermission: NotificationPermission
+    @ObservationIgnored private let kilimArchive: KilimArchive?
+    @ObservationIgnored private let now: () -> Date
 
     init(repository: HabitRepository, entitlements: EntitlementService,
-         suggestionService: HabitSuggestionService?, notificationPermission: NotificationPermission) {
+         suggestionService: HabitSuggestionService?, notificationPermission: NotificationPermission,
+         kilimArchive: KilimArchive? = nil, now: @escaping () -> Date = { .now }) {
         self.repository = repository
+        self.kilimArchive = kilimArchive
+        self.now = now
         self.notificationPermission = notificationPermission
         self.addHabitUseCase = AddHabitUseCase(repository: repository, entitlements: entitlements)
         self.suggestionService = suggestionService
@@ -31,7 +36,8 @@ final class ViewModelFactory {
     }
 
     func makeHabitListViewModel() -> HabitListViewModel {
-        HabitListViewModel(repository: repository, addHabitUseCase: addHabitUseCase)
+        HabitListViewModel(repository: repository, addHabitUseCase: addHabitUseCase,
+                           kilimArchive: kilimArchive, now: now)
     }
 
     func makeFormViewModel(mode: HabitFormViewModel.Mode, existingColors: [HabitColor] = []) -> HabitFormViewModel {

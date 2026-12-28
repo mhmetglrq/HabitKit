@@ -13,11 +13,14 @@ import Foundation
 final class WritesObservingHabitRepository: HabitRepository {
     private let base: HabitRepository
     private let onWrite: () -> Void
+    private let onToggle: (Date) async -> Void
 
     /// `onWrite` dışarıdan veriliyor: uygulamada WidgetCenter ve hatırlatıcılar, testlerde sayaç.
-    init(base: HabitRepository, onWrite: @escaping () -> Void) {
+    /// `onToggle` işaretlenen ya da geri alınan günle çağrılır (saklanan kilim satırı).
+    init(base: HabitRepository, onWrite: @escaping () -> Void, onToggle: @escaping (Date) async -> Void = { _ in }) {
         self.base = base
         self.onWrite = onWrite
+        self.onToggle = onToggle
     }
 
     func fetchHabits() async throws -> [Habit] {
@@ -36,6 +39,8 @@ final class WritesObservingHabitRepository: HabitRepository {
 
     func toggleCompletion(id: UUID, on date: Date) async throws {
         try await base.toggleCompletion(id: id, on: date)
+        // NEDEN bekleniyor? Detaydan dönünce liste kilimleri yeniden okuyor; satır o ana kadar yazılmış olsun.
+        await onToggle(date)
         onWrite()
     }
 

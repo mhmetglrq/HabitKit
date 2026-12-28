@@ -19,7 +19,8 @@ final class FakeHabitRepository: HabitRepository {
     // anı yakalamamız gerekiyor. Kapı kapalıyken bütün çağrılar test açana kadar bekler.
     var isGateClosed = false
     private(set) var isWaitingAtGate = false
-    private var gateContinuation: CheckedContinuation<Void, Never>?
+    // Birden fazla çağrı aynı anda bekleyebilir (hızlı arka arkaya dokunuş).
+    private var gateContinuations: [CheckedContinuation<Void, Never>] = []
 
     init(habits: [Habit] = []) {
         self.storedHabits = habits
@@ -27,8 +28,9 @@ final class FakeHabitRepository: HabitRepository {
 
     func openGate() {
         isGateClosed = false
-        gateContinuation?.resume()
-        gateContinuation = nil
+        let waiting = gateContinuations
+        gateContinuations = []
+        waiting.forEach { $0.resume() }
     }
 
     /// Bir çağrı kapıya ulaşana kadar bekler.
@@ -76,7 +78,7 @@ final class FakeHabitRepository: HabitRepository {
     private func passGate() async throws {
         if isGateClosed {
             isWaitingAtGate = true
-            await withCheckedContinuation { gateContinuation = $0 }
+            await withCheckedContinuation { gateContinuations.append($0) }
             isWaitingAtGate = false
         }
         if shouldFail { throw FakeError() }
