@@ -11,6 +11,7 @@ import SwiftUI
 @main
 struct HabitKitWidgetsBundle: WidgetBundle {
     var body: some Widget {
-        HabitKitWidgets()
+        SingleHabitWidget()
+        HabitListWidget()
     }
 }

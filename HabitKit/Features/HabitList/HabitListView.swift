@@ -55,6 +55,11 @@ struct HabitListView: View {
             }
         }
         .task { await viewModel.load() }
+        // Widget'lardan gelen adresler: detay, ana ekran ya da form.
+        .onOpenURL { url in
+            guard let link = DeepLink(url: url) else { return }
+            Task { await open(link) }
+        }
         // NEDEN? Uygulama arka plandayken gün değişmiş ya da veri başka yerden değişmiş olabilir.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { reload() }
@@ -202,6 +207,30 @@ struct HabitListView: View {
             isShowingForm = true
         } else {
             isShowingPaywall = true
+        }
+    }
+
+    private func open(_ link: DeepLink) async {
+        // Açık bir form, paywall ya da öneri ekranı gelen adresin önünde kalmasın.
+        isShowingForm = false
+        isShowingPaywall = false
+        isShowingSuggestions = false
+
+        switch link {
+        case .home:
+            path = []
+        case .newHabit:
+            path = []
+            await viewModel.load()
+            addTapped()
+        case .habit(let id):
+            // NEDEN önce load? Widget'tan yeni işaretlenmiş olabilir; detay güncel veriyle açılsın.
+            await viewModel.load()
+            if let habit = viewModel.habits.first(where: { $0.id == id }) {
+                path = [habit]
+            } else {
+                path = []
+            }
         }
     }
 

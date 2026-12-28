@@ -31,6 +31,12 @@ final class AppContainer {
             fatalError("ModelContainer oluşturulamadı: \(error)")
         }
 
+        if !inMemory {
+            // NEDEN açılışta? Migration az önce veriyi grup store'una taşımış olabilir; ondan önce
+            // eklenmiş widget'lar boş store'u görmüştü. Yeni sürüm kurulunca da güncel çizilsinler.
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+
         #if DEBUG
         Self.insertSampleDataIfRequested(into: modelContainer, inMemory: inMemory)
         #endif
