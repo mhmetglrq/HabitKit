@@ -10,34 +10,147 @@ import XCTest
 final class HabitKitUITests: XCTestCase {
 
     override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-
-        // In UI tests it is usually best to stop immediately when a failure occurs.
         continueAfterFailure = false
-
-        // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
-    }
-
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
     }
 
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
+    private func launchApp() -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing"]
         app.launch()
-
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
+        return app
     }
 
     @MainActor
-    func testLaunchPerformance() throws {
-        // This measures how long it takes to launch your application.
-        measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
+    private func addHabit(named name: String, in app: XCUIApplication) {
+        app.buttons["Add Habit"].firstMatch.tap()
+        let nameField = app.textFields["Name"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.tap()
+        nameField.typeText(name)
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func attachScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    func testAddingHabitShowsCardAndWeekSummary() throws {
+        let app = launchApp()
+        XCTAssertTrue(app.staticTexts["No habits yet"].waitForExistence(timeout: 5))
+
+        addHabit(named: "Running", in: app)
+        XCTAssertTrue(app.staticTexts["0 of 1 done"].exists)
+
+        app.buttons["Mark as done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Completed"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["1 of 1 done"].exists)
+        attachScreenshot("List with one completed habit")
+    }
+
+    @MainActor
+    func testPaywallShowsAtFreeLimit() throws {
+        let app = launchApp()
+        for name in ["Running", "Reading", "Water"] {
+            addHabit(named: name, in: app)
         }
+
+        app.buttons["Add Habit"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Your three spots are full"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Pro is coming soon"].isEnabled)
+        attachScreenshot("Paywall at free limit")
+
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(app.staticTexts["0 of 3 done"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.textFields["Name"].exists)
+    }
+
+    @MainActor
+    func testDetailOpensFromCardGridAndDeletesWithConfirmation() throws {
+        let app = launchApp()
+        addHabit(named: "Running", in: app)
+
+        // NEDEN en_US? Uygulama sadece İngilizce yerelleştirildiği için hücre etiketleri
+        // İngilizce; test süreci ise simülatörün diliyle (ör. Türkçe) formatlardı.
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: .now)!
+            .formatted(.dateTime.month(.abbreviated).day().year().locale(Locale(identifier: "en_US")))
+
+        // Kartın ortası grid'in üstüne denk geliyor: grid'e dokunmak detayı açmalı.
+        let card = app.descendants(matching: .any).matching(identifier: "HabitCard").firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 2))
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+
+        let longest = app.staticTexts["Longest streak"]
+        XCTAssertTrue(longest.waitForExistence(timeout: 5))
+        XCTAssertEqual(longest.value as? String, "0")
+
+        // Takvimde geçmiş bir güne dokunmak o günü işaretlemeli. Dün geçen aydaysa
+        // (ayın 1'i) önce bir önceki aya geçilir.
+        if !app.buttons[yesterday].exists {
+            app.buttons["Previous month"].tap()
+        }
+        app.buttons[yesterday].firstMatch.tap()
+        XCTAssertEqual(longest.value as? String, "1")
+        attachScreenshot("Detail after marking yesterday")
+
+        app.buttons["Delete habit"].tap()
+        let confirm = app.buttons["Delete"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 2))
+        confirm.tap()
+
+        XCTAssertTrue(app.staticTexts["No habits yet"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testDetailGoesBackWithEdgeSwipeAndBackButton() throws {
+        let app = launchApp()
+        addHabit(named: "Running", in: app)
+        let card = app.descendants(matching: .any).matching(identifier: "HabitCard").firstMatch
+        let delete = app.buttons["Delete habit"]
+
+        // Kenardan kaydırma: sistemin geri hareketi özel tasarımda da çalışmalı.
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 5))
+        XCTAssertFalse(delete.exists)
+
+        // Sistemin geri butonu.
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 5))
+        XCTAssertFalse(delete.exists)
+    }
+
+    @MainActor
+    func testSuggestionsShowReasonAndAddHabit() throws {
+        // -ui-testing ile uygulama sahte öneri servisini kullanıyor; backend gerekmiyor.
+        let app = launchApp()
+        app.buttons["Get AI Suggestions"].tap()
+
+        let goal = app.textFields.firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: 3))
+        goal.tap()
+        goal.typeText("sleep better")
+
+        app.buttons["Suggest"].tap()
+        XCTAssertTrue(app.staticTexts["Light movement after meals helps digestion and sleep."]
+            .waitForExistence(timeout: 5))
+        attachScreenshot("Suggestions with reasons")
+
+        app.buttons["Add Evening walk"].tap()
+        XCTAssertTrue(app.buttons["Added Evening walk"].waitForExistence(timeout: 3))
+
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.staticTexts["Evening walk"].waitForExistence(timeout: 5))
     }
 }

@@ -1,0 +1,37 @@
+//
+//  AddHabitUseCase.swift
+//  HabitKit
+//
+
+import Foundation
+
+enum HabitLimitError: Error, Equatable {
+    case limitReached
+}
+
+// NEDEN ayrı bir use case? Alışkanlık hem formdan hem AI önerilerinden eklenebiliyor.
+// Ücretsiz limit kuralı tek yerde durursa hiçbir giriş noktası onu atlayamaz.
+@MainActor
+struct AddHabitUseCase {
+    static let freeHabitLimit = 3
+
+    private let repository: HabitRepository
+    private let entitlements: EntitlementService
+
+    init(repository: HabitRepository, entitlements: EntitlementService) {
+        self.repository = repository
+        self.entitlements = entitlements
+    }
+
+    func canAdd(currentCount: Int) -> Bool {
+        entitlements.isPro || currentCount < Self.freeHabitLimit
+    }
+
+    func add(_ habit: Habit) async throws {
+        // NEDEN sayıyı ekrandan değil repository'den alıyoruz? Ekrandaki liste eski olabilir
+        // (ör. başka bir sheet'ten eklenmiş alışkanlık); kural gerçek veriye göre işlemeli.
+        let count = try await repository.fetchHabits().count
+        guard canAdd(currentCount: count) else { throw HabitLimitError.limitReached }
+        try await repository.saveHabit(habit)
+    }
+}

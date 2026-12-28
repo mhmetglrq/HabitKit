@@ -1,0 +1,256 @@
+//
+//  HabitListView.swift
+//  HabitKit
+//
+
+import SwiftUI
+
+struct HabitListView: View {
+    @State private var viewModel: HabitListViewModel
+    @State private var isShowingForm = false
+    @State private var isShowingPaywall = false
+    @State private var isShowingSuggestions = false
+    @State private var path: [Habit] = []
+
+    @Environment(ViewModelFactory.self) private var factory
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    init(viewModel: HabitListViewModel) {
+        _viewModel = State(initialValue: viewModel)
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.appBackground.ignoresSafeArea())
+                // NEDEN gizli? Tasarımda başlık ve butonlar içerikle birlikte kayıyor.
+                // Bar sadece bu ekranda gizli; detaya geçince sistemin geri butonu görünür.
+                .toolbar(.hidden, for: .navigationBar)
+                .opaqueTopEdge(.appBackground)
+                .navigationTitle("Today")
+                .navigationDestination(for: Habit.self) { habit in
+                    HabitDetailView(viewModel: factory.makeDetailViewModel(habit: habit))
+                }
+        }
+        // NEDEN? Detayda işaretleme, düzenleme ya da silme yapılmış olabilir; geri dönünce
+        // liste ve haftalık özet güncel veriyi göstersin.
+        .onChange(of: path) { old, new in
+            if new.count < old.count { reload() }
+        }
+        // NEDEN tam ekran? Form seçilen rengi tüm ekrana yayıyor; sheet'te üst kısım
+        // karartılmış arka planda kalıp durum çubuğu renkli zeminden kopuyordu.
+        .fullScreenCover(isPresented: $isShowingForm, onDismiss: reload) {
+            HabitFormView(viewModel: factory.makeFormViewModel(mode: .create, existingColors: viewModel.habits.map(\.color)))
+        }
+        // Paywall tam ekran: koyu zemin durum çubuğunun arkasına kadar uzansın.
+        .fullScreenCover(isPresented: $isShowingPaywall) {
+            PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
+        }
+        // Önerilerden eklenen alışkanlıklar listeye yansısın diye kapanınca yenilenir.
+        .sheet(isPresented: $isShowingSuggestions, onDismiss: reload) {
+            if let suggestionsViewModel = factory.makeSuggestionsViewModel() {
+                SuggestionsView(viewModel: suggestionsViewModel)
+            }
+        }
+        .task { await viewModel.load() }
+        // Widget'lardan gelen adresler: detay, ana ekran ya da form.
+        .onOpenURL { url in
+            guard let link = DeepLink(url: url) else { return }
+            Task { await open(link) }
+        }
+        // NEDEN? Uygulama arka plandayken gün değişmiş ya da veri başka yerden değişmiş olabilir.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { reload() }
+        }
+        // NEDEN? Uygulama açıkken gece yarısı geçerse "bugün" hücresi ve yüzdesi kaymalı.
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+                await viewModel.load()
+            }
+        }
+        .alert("Something went wrong", isPresented: isShowingError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(viewModel.errorMessage ?? "")
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if viewModel.showsInitialLoading {
+            ProgressView()
+                .controlSize(.large)
+        } else if let loadError = viewModel.loadError, !viewModel.hasLoaded {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    MessageCard(
+                        systemImage: "exclamationmark.triangle",
+                        title: "Couldn't load habits",
+                        message: loadError
+                    ) {
+                        Button("Retry", action: reload)
+                            .buttonStyle(.pill())
+                    }
+                }
+                .padding(16)
+            }
+        } else {
+            habitList
+        }
+    }
+
+    private var habitList: some View {
+        ScrollView {
+            LazyVStack(spacing: 14) {
+                header
+
+                if viewModel.habits.isEmpty {
+                    emptyState
+                } else {
+                    WeekSummaryCard(summary: viewModel.weekSummary)
+
+                    ForEach(viewModel.habits) { habit in
+                        HabitCard(habit: habit, today: viewModel.today) {
+                            Task { await viewModel.toggleToday(habit) }
+                        }
+                        // NEDEN onTapGesture, NavigationLink değil? NavigationLink kartın içindeki
+                        // CheckButton'a dokunuşu da yakalayıp detaya giderdi. Parent tap'te ise
+                        // iç Button önceliği korur; grid dahil kartın geri kalanı detayı açar.
+                        .contentShape(.rect(cornerRadius: Radius.card))
+                        .onTapGesture { path.append(habit) }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("HabitCard")
+                        .accessibilityAction(named: "Show details") { path.append(habit) }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .refreshable { await viewModel.load() }
+    }
+
+    private var header: some View {
+        // NEDEN AnyLayout? En büyük yazı boyutlarında başlık ve butonlar yan yana sığmıyor;
+        // butonlar başlığın üstüne geçiyor, başlık tam genişliği kullanıyor.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
+
+        return layout {
+            if dynamicTypeSize.isAccessibilitySize { headerButtons }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(viewModel.today, format: .dateTime.weekday(.wide).day().month(.wide))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.secondaryText)
+                Text("Today")
+                    .displayFont(.largeTitle)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !dynamicTypeSize.isAccessibilitySize { headerButtons }
+        }
+        .padding(.top, 12)
+        .padding(.bottom, 4)
+    }
+
+    private var headerButtons: some View {
+        HStack(spacing: 10) {
+            if factory.isSuggestionsAvailable {
+                Button { isShowingSuggestions = true } label: {
+                    Image(systemName: "sparkles")
+                }
+                .buttonStyle(SquareIconButtonStyle(background: .surface, foreground: .primary))
+                .accessibilityLabel("Suggestions")
+            }
+            // NEDEN disabled değil? Pasif bir buton neden çalışmadığını anlatmaz;
+            // limitteyken dokunmak paywall'u açıp sebebini gösteriyor.
+            Button(action: addTapped) {
+                Image(systemName: "plus")
+            }
+            .buttonStyle(SquareIconButtonStyle(background: .primary, foreground: Color(.systemBackground)))
+            .accessibilityLabel("Add Habit")
+        }
+    }
+
+    private var emptyState: some View {
+        MessageCard(
+            systemImage: "square.grid.3x3",
+            title: "No habits yet",
+            message: "Add your first habit and start filling your grid."
+        ) {
+            Button("Add Habit", action: addTapped)
+                .buttonStyle(.pill())
+            if factory.isSuggestionsAvailable {
+                Button {
+                    isShowingSuggestions = true
+                } label: {
+                    Label("Get AI Suggestions", systemImage: "sparkles")
+                }
+                .buttonStyle(.pill(.outlined))
+            }
+        }
+    }
+
+    private var isShowingError: Binding<Bool> {
+        Binding(
+            get: { viewModel.errorMessage != nil },
+            set: { if !$0 { viewModel.errorMessage = nil } }
+        )
+    }
+
+    private func addTapped() {
+        if viewModel.canAddHabit {
+            isShowingForm = true
+        } else {
+            isShowingPaywall = true
+        }
+    }
+
+    private func open(_ link: DeepLink) async {
+        // Açık bir form, paywall ya da öneri ekranı gelen adresin önünde kalmasın.
+        isShowingForm = false
+        isShowingPaywall = false
+        isShowingSuggestions = false
+
+        switch link {
+        case .home:
+            path = []
+        case .newHabit:
+            path = []
+            await viewModel.load()
+            addTapped()
+        case .habit(let id):
+            // NEDEN önce load? Widget'tan yeni işaretlenmiş olabilir; detay güncel veriyle açılsın.
+            await viewModel.load()
+            if let habit = viewModel.habits.first(where: { $0.id == id }) {
+                path = [habit]
+            } else {
+                path = []
+            }
+        }
+    }
+
+    private func reload() {
+        Task { await viewModel.load() }
+    }
+}
+
+// NEDEN #if DEBUG? Preview verisi (AppContainer.preview, Habit.previewList) sadece
+// Debug derlemesinde var; Release derlemesi bunlar olmadan da derlenmeli.
+#if DEBUG
+#Preview("Habits") {
+    let container = AppContainer.preview()
+    HabitListView(viewModel: container.viewModelFactory.makeHabitListViewModel())
+        .environment(container.viewModelFactory)
+}
+
+#Preview("Empty") {
+    let container = AppContainer.preview(habits: [])
+    HabitListView(viewModel: container.viewModelFactory.makeHabitListViewModel())
+        .environment(container.viewModelFactory)
+}
+#endif

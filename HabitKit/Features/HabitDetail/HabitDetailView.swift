@@ -1,0 +1,182 @@
+//
+//  HabitDetailView.swift
+//  HabitKit
+//
+
+import SwiftUI
+
+struct HabitDetailView: View {
+    @State private var viewModel: HabitDetailViewModel
+    @State private var isEditing = false
+    @State private var isConfirmingDelete = false
+
+    @Environment(ViewModelFactory.self) private var factory
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    // Dev seri sayısı da yazı boyutuyla büyüsün; minimumScaleFactor satıra sığdırır.
+    @ScaledMetric(relativeTo: .largeTitle) private var streakSize: CGFloat = 112
+
+    init(viewModel: HabitDetailViewModel) {
+        _viewModel = State(initialValue: viewModel)
+    }
+
+    var body: some View {
+        let habit = viewModel.habit
+        let field = habit.color.field
+        let ink = habit.color.ink
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(habit.name)
+                        .displayFont(.title)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    if !habit.details.isEmpty {
+                        Text(habit.details)
+                            .font(.body.weight(.medium))
+                    }
+                    stats
+                }
+
+                MonthCalendarView(viewModel: viewModel, ink: ink, field: field)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Last 12 months")
+                        .displayFont(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    // Sadece görüntüleme: değiştirmek için yukarıdaki takvim var.
+                    StaticHabitGrid(weeks: 53, color: ink, isFilled: { viewModel.isCompleted(on: $0) }, today: viewModel.today)
+                }
+
+                Button("Delete habit") { isConfirmingDelete = true }
+                    .buttonStyle(.pill(.outlined, tint: ink))
+                    .disabled(viewModel.isDeleting)
+            }
+            .foregroundStyle(ink)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 24)
+        }
+        .background(field.ignoresSafeArea())
+        // NEDEN açık şema? Alan renkleri iki modda da açık; koyu modda durum çubuğu ve
+        // sistem kontrolleri beyaz kalsaydı renkli zeminde okunmazdı.
+        .environment(\.colorScheme, .light)
+        .toolbarColorScheme(.light, for: .navigationBar)
+        // NEDEN sistem bar'ı? Kendi geri butonumuzu yazsaydık kenardan kaydırarak geri
+        // dönme hareketi bozulurdu. Bar'ın zemini alan rengiyle opak: kaydırılan içerik
+        // durum çubuğunun ve butonların arkasında görünmesin.
+        .toolbarBackground(field, for: .navigationBar)
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        .scrollEdgeEffectHidden(true, for: .top)
+        .navigationBarTitleDisplayMode(.inline)
+        .tint(ink)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Edit") { isEditing = true }
+                    .fontWeight(.bold)
+            }
+        }
+        .animation(.snappy, value: viewModel.habit.completions)
+        .confirmationDialog(
+            "Delete \u{201C}\(habit.name)\u{201D}?",
+            isPresented: $isConfirmingDelete,
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                Task { await viewModel.delete() }
+            }
+        } message: {
+            Text("This removes the habit and its entire history.")
+        }
+        // NEDEN tam ekran? Form seçilen rengi tüm ekrana yayıyor; sheet'te üst kısım
+        // karartılmış arka planda kalıp durum çubuğu renkli zeminden kopuyordu.
+        .fullScreenCover(isPresented: $isEditing, onDismiss: refresh) {
+            HabitFormView(viewModel: factory.makeFormViewModel(mode: .edit(viewModel.habit)))
+        }
+        .onChange(of: viewModel.isDeleted) { _, deleted in
+            if deleted { dismiss() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refresh() }
+        }
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+                await viewModel.refresh()
+            }
+        }
+        .alert("Something went wrong", isPresented: isShowingError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(viewModel.errorMessage ?? "")
+        }
+    }
+
+    private var stats: some View {
+        // NEDEN AnyLayout? En büyük yazı boyutlarında dev sayının yanına açıklamalar sığmıyor;
+        // alt alta geçiyorlar.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
+
+        return layout {
+            Text("\(viewModel.currentStreak)")
+                .font(.system(size: streakSize, weight: .black).width(.expanded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .contentTransition(.numericText())
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("Current streak")
+                .accessibilityValue("\(viewModel.currentStreak)")
+
+            VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 6) {
+                Text("day streak")
+                    .accessibilityHidden(true)
+                Text("\(viewModel.longestStreak) best")
+                    .accessibilityLabel("Longest streak")
+                    .accessibilityValue("\(viewModel.longestStreak)")
+                Text(monthRateText)
+            }
+            .font(.headline)
+            .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, 14)
+        }
+    }
+
+    private var monthRateText: String {
+        // NEDEN elle? Arayüz sadece İngilizce; bölge Türkiye iken .percent "%79" yazıp
+        // cümlenin geri kalanıyla çelişiyordu.
+        let percent = "\(Int((viewModel.monthRate * 100).rounded()))%"
+        if viewModel.isShowingCurrentMonth {
+            return "\(percent) this month"
+        }
+        let month = viewModel.displayedMonth.formatted(.dateTime.month(.wide))
+        return "\(percent) in \(month)"
+    }
+
+    private var isShowingError: Binding<Bool> {
+        Binding(
+            get: { viewModel.errorMessage != nil },
+            set: { if !$0 { viewModel.errorMessage = nil } }
+        )
+    }
+
+    private func refresh() {
+        Task { await viewModel.refresh() }
+    }
+}
+
+// NEDEN #if DEBUG? Preview verisi (AppContainer.preview, Habit.previewList) sadece
+// Debug derlemesinde var; Release derlemesi bunlar olmadan da derlenmeli.
+#if DEBUG
+#Preview {
+    let container = AppContainer.preview()
+    NavigationStack {
+        HabitDetailView(
+            viewModel: container.viewModelFactory.makeDetailViewModel(habit: .previewList[1])
+        )
+    }
+    .environment(container.viewModelFactory)
+}
+#endif
