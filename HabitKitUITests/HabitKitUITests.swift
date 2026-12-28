@@ -86,21 +86,49 @@ final class HabitKitUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 2))
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
 
-        let longest = app.otherElements["Longest streak"]
+        let longest = app.staticTexts["Longest streak"]
         XCTAssertTrue(longest.waitForExistence(timeout: 5))
         XCTAssertEqual(longest.value as? String, "0")
 
-        // Detaydaki grid'de geçmiş bir güne dokunmak o günü işaretlemeli.
+        // Takvimde geçmiş bir güne dokunmak o günü işaretlemeli. Dün geçen aydaysa
+        // (ayın 1'i) önce bir önceki aya geçilir.
+        if !app.buttons[yesterday].exists {
+            app.buttons["Previous month"].tap()
+        }
         app.buttons[yesterday].firstMatch.tap()
         XCTAssertEqual(longest.value as? String, "1")
         attachScreenshot("Detail after marking yesterday")
 
-        app.buttons["Delete Habit"].tap()
+        app.buttons["Delete habit"].tap()
         let confirm = app.buttons["Delete"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 2))
         confirm.tap()
 
         XCTAssertTrue(app.staticTexts["No habits yet"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testDetailGoesBackWithEdgeSwipeAndBackButton() throws {
+        let app = launchApp()
+        addHabit(named: "Running", in: app)
+        let card = app.descendants(matching: .any).matching(identifier: "HabitCard").firstMatch
+        let delete = app.buttons["Delete habit"]
+
+        // Kenardan kaydırma: sistemin geri hareketi özel tasarımda da çalışmalı.
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 5))
+        XCTAssertFalse(delete.exists)
+
+        // Sistemin geri butonu.
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 5))
+        XCTAssertFalse(delete.exists)
     }
 
     @MainActor

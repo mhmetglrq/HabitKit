@@ -55,7 +55,7 @@ struct HabitCard: View {
     private var titles: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(habit.name)
-                .font(.display(.title3))
+                .displayFont(.title3)
                 .fixedSize(horizontal: false, vertical: true)
             Text(streakText)
                 .font(.subheadline.weight(.medium))

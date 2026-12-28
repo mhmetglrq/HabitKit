@@ -14,6 +14,8 @@ final class HabitDetailViewModel {
     /// Alışkanlık silindiğinde (burada ya da başka yerde) ekran kendini kapatır.
     private(set) var isDeleted = false
     private(set) var isDeleting = false
+    /// Takvimde görüntülenen ayın ilk günü.
+    private(set) var displayedMonth: Date
     var errorMessage: String?
 
     private let repository: HabitRepository
@@ -24,11 +26,69 @@ final class HabitDetailViewModel {
         self.habit = habit
         self.repository = repository
         self.calendar = calendar
+        self.displayedMonth = calendar.dateInterval(of: .month, for: .now)?.start ?? .now
     }
 
     var currentStreak: Int { habit.currentStreak(today: today, calendar: calendar) }
     var longestStreak: Int { habit.longestStreak(calendar: calendar) }
-    var completionRate: Double { habit.completionRate(today: today, calendar: calendar) }
+    var monthRate: Double { habit.completionRate(inMonthOf: displayedMonth, today: today, calendar: calendar) }
+
+    // MARK: - Takvim
+
+    var isShowingCurrentMonth: Bool {
+        calendar.isDate(displayedMonth, equalTo: today, toGranularity: .month)
+    }
+
+    // NEDEN en az 12 ay? Alttaki 12 aylık grid'de görülen her güne takvimden de ulaşılabilsin;
+    // takip daha eskiye gidiyorsa (ör. geçmiş günler işaretlenmişse) o aya kadar.
+    var earliestMonth: Date {
+        let trackingMonth = startOfMonth(habit.trackingStart(today: today, calendar: calendar))
+        let yearAgo = calendar.date(byAdding: .month, value: -12, to: startOfMonth(today))!
+        return min(trackingMonth, yearAgo)
+    }
+
+    var canShowPreviousMonth: Bool { displayedMonth > earliestMonth }
+    var canShowNextMonth: Bool { !isShowingCurrentMonth && displayedMonth < startOfMonth(today) }
+
+    func showPreviousMonth() {
+        guard canShowPreviousMonth else { return }
+        displayedMonth = calendar.date(byAdding: .month, value: -1, to: displayedMonth)!
+    }
+
+    func showNextMonth() {
+        guard canShowNextMonth else { return }
+        displayedMonth = calendar.date(byAdding: .month, value: 1, to: displayedMonth)!
+    }
+
+    /// Görüntülenen ayın günleri; başta haftanın ilk gününe hizalamak için nil'ler var.
+    var monthDays: [Date?] {
+        guard let range = calendar.range(of: .day, in: .month, for: displayedMonth) else { return [] }
+        let weekday = calendar.component(.weekday, from: displayedMonth)
+        let leading = (weekday - calendar.firstWeekday + 7) % 7
+        let days = range.map { calendar.date(byAdding: .day, value: $0 - 1, to: displayedMonth) }
+        return Array(repeating: nil, count: leading) + days
+    }
+
+    /// Takvim başlığındaki kısa gün adları, yerel ayarın hafta başlangıcına göre.
+    var weekdaySymbols: [String] {
+        let symbols = calendar.shortWeekdaySymbols
+        let first = calendar.firstWeekday - 1
+        return Array(symbols[first...] + symbols[..<first])
+    }
+
+    func isFuture(_ date: Date) -> Bool {
+        calendar.startOfDay(for: date) > calendar.startOfDay(for: today)
+    }
+
+    func isToday(_ date: Date) -> Bool {
+        calendar.isDate(date, inSameDayAs: today)
+    }
+
+    private func startOfMonth(_ date: Date) -> Date {
+        calendar.dateInterval(of: .month, for: date)?.start ?? date
+    }
+
+    // MARK: - Eylemler
 
     func isCompleted(on date: Date) -> Bool {
         habit.isCompleted(on: date, calendar: calendar)

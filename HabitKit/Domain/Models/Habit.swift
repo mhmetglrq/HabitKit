@@ -65,22 +65,37 @@ nonisolated struct Habit: Identifiable, Hashable, Sendable {
         return longest
     }
 
+    /// Takibin başladığı gün: createdAt ile bugüne kadarki ilk tamamlamanın erken olanı.
+    // NEDEN en erken gün? Kullanıcı oluşturmadan önceki günleri de işaretleyebiliyor;
+    // başlangıcı sadece createdAt alsaydık oran 1'i geçebilirdi.
+    func trackingStart(today: Date = .now, calendar: Calendar = .current) -> Date {
+        let todayStart = calendar.startOfDay(for: today)
+        let earliestPast = completions.map { calendar.startOfDay(for: $0) }.filter { $0 <= todayStart }.min()
+        return min(calendar.startOfDay(for: createdAt), earliestPast ?? todayStart, todayStart)
+    }
+
     /// Tamamlanan gün / takip edilen gün. 0...1 arası.
     func completionRate(today: Date = .now, calendar: Calendar = .current) -> Double {
-        let todayStart = calendar.startOfDay(for: today)
-        // Gelecek tarihler (ör. saat dilimi değişimi) oranı şişirmesin.
-        let pastDays = Set(completions.map { calendar.startOfDay(for: $0) }.filter { $0 <= todayStart })
+        rate(from: trackingStart(today: today, calendar: calendar), through: today, calendar: calendar)
+    }
 
-        // NEDEN en erken gün? Kullanıcı oluşturmadan önceki günleri de işaretleyebiliyor;
-        // başlangıcı sadece createdAt alsaydık oran 1'i geçebilirdi.
-        let start = min(
-            calendar.startOfDay(for: createdAt),
-            pastDays.min() ?? todayStart,
-            todayStart
-        )
-        let trackedDays = (calendar.dateComponents([.day], from: start, to: todayStart).day ?? 0) + 1
+    /// Verilen tarihin ayında, takip başladıktan bugüne kadar geçen günlerdeki oran.
+    /// Takip başlamadan önceki ya da gelecekteki bir ay için 0.
+    func completionRate(inMonthOf month: Date, today: Date = .now, calendar: Calendar = .current) -> Double {
+        guard let interval = calendar.dateInterval(of: .month, for: month),
+              let lastDay = calendar.date(byAdding: .day, value: -1, to: interval.end) else { return 0 }
+        let start = max(interval.start, trackingStart(today: today, calendar: calendar))
+        let end = min(lastDay, calendar.startOfDay(for: today))
+        guard start <= end else { return 0 }
+        return rate(from: start, through: end, calendar: calendar)
+    }
 
-        return min(1, Double(pastDays.count) / Double(max(trackedDays, 1)))
+    private func rate(from start: Date, through end: Date, calendar: Calendar) -> Double {
+        let first = calendar.startOfDay(for: start)
+        let last = calendar.startOfDay(for: end)
+        let done = Set(completions.map { calendar.startOfDay(for: $0) }).filter { $0 >= first && $0 <= last }
+        let trackedDays = (calendar.dateComponents([.day], from: first, to: last).day ?? 0) + 1
+        return min(1, Double(done.count) / Double(max(trackedDays, 1)))
     }
 
     mutating func toggleCompletion(on date: Date, calendar: Calendar = .current){

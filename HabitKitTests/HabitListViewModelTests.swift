@@ -239,4 +239,62 @@ struct HabitDetailViewModelTests {
         await viewModel.refresh()
         #expect(viewModel.isDeleted)
     }
+
+    @Test("Calendar starts on the current month and cannot go into the future")
+    func calendarStartsOnCurrentMonth() {
+        let (viewModel, _) = makeViewModel()
+
+        #expect(viewModel.isShowingCurrentMonth)
+        #expect(viewModel.canShowNextMonth == false)
+        viewModel.showNextMonth()
+        #expect(viewModel.isShowingCurrentMonth)
+    }
+
+    @Test("Calendar goes back at least twelve months")
+    func calendarGoesBackTwelveMonths() {
+        // Bugün oluşturuldu; yine de 12 ay geriye gidilebilmeli, daha fazlası değil.
+        let (viewModel, _) = makeViewModel()
+
+        var steps = 0
+        while viewModel.canShowPreviousMonth {
+            viewModel.showPreviousMonth()
+            steps += 1
+        }
+
+        #expect(steps == 12)
+        #expect(viewModel.canShowNextMonth)
+        viewModel.showNextMonth()
+        #expect(viewModel.displayedMonth > viewModel.earliestMonth)
+    }
+
+    @Test("Calendar reaches the month of the earliest completion")
+    func calendarReachesEarliestCompletion() throws {
+        let old = try #require(Calendar.current.date(byAdding: .month, value: -20, to: .now))
+        let (viewModel, _) = makeViewModel(Habit(name: "Read", icon: "book.fill", color: .orange, completions: [Calendar.current.startOfDay(for: old)]))
+
+        var steps = 0
+        while viewModel.canShowPreviousMonth {
+            viewModel.showPreviousMonth()
+            steps += 1
+        }
+
+        #expect(steps == 20)
+    }
+
+    @Test("Month days are padded to the first weekday")
+    func monthDaysPadding() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.firstWeekday = 2 // Monday
+        let habit = Habit(name: "Read", icon: "book.fill", color: .orange)
+        let viewModel = HabitDetailViewModel(habit: habit, repository: FakeHabitRepository(habits: [habit]), calendar: calendar)
+
+        let days = viewModel.monthDays
+        let first = try #require(days.compactMap { $0 }.first)
+        let padding = days.prefix { $0 == nil }.count
+
+        #expect(calendar.component(.day, from: first) == 1)
+        #expect(padding == (calendar.component(.weekday, from: first) + 5) % 7)
+        #expect(days.compactMap { $0 }.count == calendar.range(of: .day, in: .month, for: first)?.count)
+        #expect(viewModel.weekdaySymbols.first == calendar.shortWeekdaySymbols[1])
+    }
 }

@@ -138,7 +138,7 @@ struct HabitListView: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
                 Text("Today")
-                    .font(.display(.largeTitle))
+                    .displayFont(.largeTitle)
                     .accessibilityAddTraits(.isHeader)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

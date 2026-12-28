@@ -21,7 +21,7 @@ struct MessageCard<Actions: View>: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text(title)
-                    .font(.display(.title3))
+                    .displayFont(.title3)
                     .accessibilityAddTraits(.isHeader)
                 Text(message)
                     .font(.body)

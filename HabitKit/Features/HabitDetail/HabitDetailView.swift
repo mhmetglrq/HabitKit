@@ -13,6 +13,9 @@ struct HabitDetailView: View {
     @Environment(ViewModelFactory.self) private var factory
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    // Dev seri sayısı da yazı boyutuyla büyüsün; minimumScaleFactor satıra sığdırır.
+    @ScaledMetric(relativeTo: .largeTitle) private var streakSize: CGFloat = 112
 
     init(viewModel: HabitDetailViewModel) {
         _viewModel = State(initialValue: viewModel)
@@ -20,31 +23,58 @@ struct HabitDetailView: View {
 
     var body: some View {
         let habit = viewModel.habit
-        let color = habit.color.field
+        let field = habit.color.field
+        let ink = habit.color.ink
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header(habit: habit, color: color)
-                gridCard(color: color)
-                stats
-
-                Button("Delete Habit", systemImage: "trash", role: .destructive) {
-                    isConfirmingDelete = true
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(habit.name)
+                        .displayFont(.title)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    if !habit.details.isEmpty {
+                        Text(habit.details)
+                            .font(.body.weight(.medium))
+                    }
+                    stats
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 8)
-                .disabled(viewModel.isDeleting)
+
+                MonthCalendarView(viewModel: viewModel, ink: ink, field: field)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Last 12 months")
+                        .displayFont(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    // Sadece görüntüleme: değiştirmek için yukarıdaki takvim var.
+                    StaticHabitGrid(weeks: 53, color: ink, isFilled: { viewModel.isCompleted(on: $0) }, today: viewModel.today)
+                }
+
+                Button("Delete habit") { isConfirmingDelete = true }
+                    .buttonStyle(.pill(.outlined, tint: ink))
+                    .disabled(viewModel.isDeleting)
             }
-            .padding()
+            .foregroundStyle(ink)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 24)
         }
-        .background(Color(.systemGroupedBackground))
-        .navigationTitle(habit.name)
+        .background(field.ignoresSafeArea())
+        // NEDEN açık şema? Alan renkleri iki modda da açık; koyu modda durum çubuğu ve
+        // sistem kontrolleri beyaz kalsaydı renkli zeminde okunmazdı.
+        .environment(\.colorScheme, .light)
+        .toolbarColorScheme(.light, for: .navigationBar)
+        // NEDEN sistem bar'ı? Kendi geri butonumuzu yazsaydık kenardan kaydırarak geri
+        // dönme hareketi bozulurdu. Bar'ın zemini gizli, butonlar mürekkep renginde.
+        .toolbarBackground(.hidden, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
+        .tint(ink)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Edit") { isEditing = true }
+                    .fontWeight(.bold)
             }
         }
+        .animation(.snappy, value: viewModel.habit.completions)
         .confirmationDialog(
             "Delete \u{201C}\(habit.name)\u{201D}?",
             isPresented: $isConfirmingDelete,
@@ -77,64 +107,47 @@ struct HabitDetailView: View {
         }
     }
 
-    private func header(habit: Habit, color: Color) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: habit.icon)
-                .font(.title)
-                .foregroundStyle(color)
-                .frame(width: 56, height: 56)
-                .background(color.opacity(0.15), in: .rect(cornerRadius: 16))
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(habit.name)
-                    .font(.title2.bold())
-                if !habit.details.isEmpty {
-                    Text(habit.details)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func gridCard(color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Last 52 weeks")
-                .font(.headline)
-
-            // NEDEN 28 pt? Geçmiş bir güne parmakla rahat dokunulabilsin; 52 hafta ekrana
-            // sığmadığı için grid yatay kayıyor ve açılışta bugünden başlıyor.
-            HeatmapGrid(
-                weeks: 52,
-                color: color,
-                intensity: { viewModel.isCompleted(on: $0) ? 1 : 0 },
-                cellSize: 28,
-                spacing: 4,
-                onTap: { date in Task { await viewModel.toggle(on: date) } },
-                today: viewModel.today
-            )
-
-            Text("Tap a day to mark it as done or undo it.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
-    }
-
     private var stats: some View {
-        // NEDEN fixedSize + maxHeight? Bir başlık iki satıra kayınca kutular farklı boyda
-        // ve kaymış görünmesin; hepsi en uzun olanın boyunu alsın.
-        HStack(alignment: .top, spacing: 12) {
-            StatTile(title: "Current streak", value: "\(viewModel.currentStreak)", systemImage: "flame.fill")
-            StatTile(title: "Longest streak", value: "\(viewModel.longestStreak)", systemImage: "trophy.fill")
-            StatTile(
-                title: "Completion",
-                value: viewModel.completionRate.formatted(.percent.precision(.fractionLength(0))),
-                systemImage: "chart.pie.fill"
-            )
+        // NEDEN AnyLayout? En büyük yazı boyutlarında dev sayının yanına açıklamalar sığmıyor;
+        // alt alta geçiyorlar.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
+
+        return layout {
+            Text("\(viewModel.currentStreak)")
+                .font(.system(size: streakSize, weight: .black).width(.expanded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .contentTransition(.numericText())
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("Current streak")
+                .accessibilityValue("\(viewModel.currentStreak)")
+
+            VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 6) {
+                Text("day streak")
+                    .accessibilityHidden(true)
+                Text("\(viewModel.longestStreak) best")
+                    .accessibilityLabel("Longest streak")
+                    .accessibilityValue("\(viewModel.longestStreak)")
+                Text(monthRateText)
+            }
+            .font(.headline)
+            .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, 14)
         }
-        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var monthRateText: String {
+        // NEDEN elle? Arayüz sadece İngilizce; bölge Türkiye iken .percent "%79" yazıp
+        // cümlenin geri kalanıyla çelişiyordu.
+        let percent = "\(Int((viewModel.monthRate * 100).rounded()))%"
+        if viewModel.isShowingCurrentMonth {
+            return "\(percent) this month"
+        }
+        let month = viewModel.displayedMonth.formatted(.dateTime.month(.wide))
+        return "\(percent) in \(month)"
     }
 
     private var isShowingError: Binding<Bool> {
@@ -146,34 +159,6 @@ struct HabitDetailView: View {
 
     private func refresh() {
         Task { await viewModel.refresh() }
-    }
-}
-
-private struct StatTile: View {
-    let title: String
-    let value: String
-    let systemImage: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: systemImage)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.title2.bold())
-                .contentTransition(.numericText())
-                .animation(.snappy, value: value)
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-        .accessibilityValue(value)
     }
 }
 
