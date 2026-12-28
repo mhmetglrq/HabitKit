@@ -210,4 +210,58 @@ final class HabitKitUITests: XCTestCase {
         XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 10))
         settings.terminate()
     }
+
+    @MainActor
+    func testAddingWeeklyGoalShowsWeekProgress() throws {
+        let app = launchApp()
+        app.buttons["Add Habit"].firstMatch.tap()
+        let nameField = app.textFields["Name"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.tap()
+        nameField.typeText("Swim")
+
+        app.buttons["Weekly"].tap()
+        XCTAssertTrue(app.staticTexts["3 times a week"].waitForExistence(timeout: 3))
+        app.buttons["More days"].tap()
+        XCTAssertTrue(app.staticTexts["4 times a week"].waitForExistence(timeout: 3))
+        // Yeni alışkanlıkta not yok: değişecek bir seri yok.
+        XCTAssertFalse(app.descendants(matching: .any)["goal-change-note"].exists)
+        attachScreenshot("Weekly goal in form")
+        app.buttons["Save"].tap()
+
+        XCTAssertTrue(app.staticTexts["0/4 this week"].waitForExistence(timeout: 5))
+        let card = app.descendants(matching: .any).matching(identifier: "HabitCard").firstMatch
+        card.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["1/4 this week"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testPauseAndResumeFromDetail() throws {
+        let app = launchApp()
+        addHabit(named: "Running", in: app)
+        let card = app.descendants(matching: .any).matching(identifier: "HabitCard").firstMatch
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+
+        let pause = app.buttons["Pause habit"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !pause.isHittable { app.swipeUp() }
+        pause.tap()
+
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertFalse(pause.exists)
+        for _ in 0..<4 where !resume.isHittable { app.swipeDown() }
+        attachScreenshot("Paused detail")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["Paused"].waitForExistence(timeout: 5))
+
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        resume.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["No streak yet"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Paused"].exists)
+    }
 }

@@ -37,7 +37,8 @@ struct HabitCardWidgetView: View {
                         color: ink,
                         isFilled: { habit.isCompleted(on: $0) },
                         today: entry.date,
-                        emptyOpacity: isAccented ? accentedEmptyOpacity : Metrics.emptyOpacity
+                        emptyOpacity: isAccented ? accentedEmptyOpacity : Metrics.emptyOpacity,
+                        isPaused: { habit.isPaused(on: $0) }
                     )
                     .widgetAccentable()
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)

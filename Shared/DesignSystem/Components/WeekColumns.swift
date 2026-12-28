@@ -36,7 +36,7 @@ struct WeekColumns: View {
     }
 
     private func column(for day: WeekSummary.Day, isToday: Bool) -> some View {
-        let count = max(summary.habitCount, 1)
+        let count = max(day.expectedCount, 1)
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
         // Yapılanlar alttan üste, listedeki sırayla dizilir; kalan dilimler boş renkte.
@@ -58,6 +58,6 @@ struct WeekColumns: View {
 
     private func accessibilityLabel(for day: WeekSummary.Day) -> String {
         let weekday = day.date.formatted(.dateTime.weekday(.wide))
-        return "\(weekday), \(day.completedColors.count) of \(summary.habitCount) done"
+        return "\(weekday), \(day.completedColors.count) of \(day.expectedCount) done"
     }
 }

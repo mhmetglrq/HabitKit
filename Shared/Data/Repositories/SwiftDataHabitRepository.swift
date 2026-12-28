@@ -69,6 +69,13 @@ final class SwiftDataHabitRepository: HabitRepository {
         try context.save()
     }
     
+    func setPauses(_ pauses: [PausePeriod], id: UUID) async throws {
+        let context = makeContext()
+        guard let entity = try entity(id: id, in: context) else { return }
+        entity.setPauses(pauses)
+        try context.save()
+    }
+
     private func entity(id: UUID, in context: ModelContext) throws -> HabitEntity? {
         var descriptor = FetchDescriptor<HabitEntity>(
             predicate: #Predicate{ $0.id == id }

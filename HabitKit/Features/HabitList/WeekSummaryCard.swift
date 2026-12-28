@@ -24,7 +24,7 @@ struct WeekSummaryCard: View {
     }
 
     private var title: some View {
-        Text("\(summary.today?.completedColors.count ?? 0) of \(summary.habitCount) done")
+        Text("\(summary.today?.completedColors.count ?? 0) of \(summary.today?.expectedCount ?? 0) done")
             .displayFont(.title2)
             .foregroundStyle(.white)
             .accessibilityAddTraits(.isHeader)

@@ -38,4 +38,9 @@ final class WritesObservingHabitRepository: HabitRepository {
         try await base.toggleCompletion(id: id, on: date)
         onWrite()
     }
+
+    func setPauses(_ pauses: [PausePeriod], id: UUID) async throws {
+        try await base.setPauses(pauses, id: id)
+        onWrite()
+    }
 }

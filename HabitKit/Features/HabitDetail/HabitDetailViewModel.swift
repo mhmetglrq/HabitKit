@@ -35,6 +35,57 @@ final class HabitDetailViewModel {
 
     var currentStreak: Int { habit.currentStreak(today: today, calendar: calendar) }
 
+    /// Dev sayının yanındaki birim.
+    var streakUnit: String { habit.goal.isWeekly ? "week streak" : "day streak" }
+
+    /// Haftalık hedefte "2 of 3 this week"; her gün hedefinde nil.
+    var weekProgress: String? {
+        guard habit.goal.isWeekly else { return nil }
+        let week = habit.streaks(today: today, calendar: calendar).thisWeek
+        return "\(week.done) of \(week.target) this week"
+    }
+
+    // MARK: - Duraklatma
+
+    private(set) var isChangingPause = false
+
+    /// Bugün duraklatılmış mı.
+    var isPaused: Bool { habit.isPaused(on: today, calendar: calendar) }
+
+    /// Süren duraklatmanın başladığı gün.
+    var pausedSince: Date? {
+        guard isPaused, let pause = habit.openPause else { return nil }
+        return pause.start.date(timeZone: calendar.timeZone)
+    }
+
+    func isPaused(on date: Date) -> Bool { habit.isPaused(on: date, calendar: calendar) }
+
+    /// Bugünden itibaren duraklatır.
+    func pause() async {
+        await changePauses { $0.pause(on: CalendarDay(.now, timeZone: calendar.timeZone)) }
+    }
+
+    /// Bugünden itibaren devam eder; bugün aktif sayılır.
+    func resume() async {
+        await changePauses { $0.resume(on: CalendarDay(.now, timeZone: calendar.timeZone)) }
+    }
+
+    private func changePauses(_ change: (inout Habit) -> Void) async {
+        guard !isChangingPause else { return }
+        isChangingPause = true
+        defer { isChangingPause = false }
+
+        let previous = habit.pauses
+        today = .now
+        change(&habit)
+        do {
+            try await repository.setPauses(habit.pauses, id: habit.id)
+        } catch {
+            habit.pauses = previous
+            errorMessage = error.localizedDescription
+        }
+    }
+
     /// "9:00 AM · Every day"; hatırlatıcı yoksa nil.
     var reminderSummary: String? {
         guard let reminder = habit.reminder,

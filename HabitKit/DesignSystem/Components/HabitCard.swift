@@ -24,7 +24,8 @@ struct HabitCard: View {
                 action: onToggleToday
             )
         } grid: {
-            StaticHabitGrid(weeks: 26, color: ink, isFilled: { habit.isCompleted(on: $0) }, today: today)
+            StaticHabitGrid(weeks: 26, color: ink, isFilled: { habit.isCompleted(on: $0) }, today: today,
+                            isPaused: { habit.isPaused(on: $0) })
         }
         .foregroundStyle(ink)
         .padding(16)

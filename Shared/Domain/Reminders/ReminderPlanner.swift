@@ -36,12 +36,18 @@ nonisolated enum ReminderPlanner {
         isLast ? "Time for \(name). Open the app to keep your reminders coming." : "Time for \(name)."
     }
 
-    static func plan(habits: [Habit], now: Date = .now, timeZone: TimeZone = .current) -> [PlannedReminder] {
+    /// `firstWeekday`: haftalık hedefin haftası için (1 = pazar).
+    static func plan(habits: [Habit], now: Date = .now, timeZone: TimeZone = .current,
+                     firstWeekday: Int = Calendar.current.firstWeekday) -> [PlannedReminder] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let clock = calendar.dateComponents([.hour, .minute], from: now)
         let nowMinutes = clock.hour! * 60 + clock.minute!
         let today = CalendarDay(now, timeZone: timeZone)
+
+        let streaks = Dictionary(uniqueKeysWithValues: habits.map {
+            ($0.id, StreakCalculator(habit: $0, today: today, firstWeekday: firstWeekday, timeZone: timeZone))
+        })
 
         var slots: [(day: CalendarDay, minutes: Int, habit: Habit)] = []
         for offset in 0..<maxDays {
@@ -51,7 +57,9 @@ nonisolated enum ReminderPlanner {
                       reminder.weekdays.contains(day.weekday),
                       // Bugünün saati geçtiyse ya da tam şu ansa kurulmaz.
                       offset > 0 || reminder.minutesOfDay > nowMinutes,
-                      !habit.completedDays.contains(day) else { continue }
+                      !habit.completedDays.contains(day),
+                      // Duraklatılmış gün ve haftalık hedefi dolmuş haftanın kalan günleri.
+                      streaks[habit.id]?.isExpected(on: day) ?? true else { continue }
                 slots.append((day, reminder.minutesOfDay, habit))
             }
         }

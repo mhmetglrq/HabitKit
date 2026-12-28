@@ -17,6 +17,10 @@ struct HabitEntry: TimelineEntry {
     var habit: Habit? { WidgetRules.habit(in: habits, selectedID: selectedID) }
 
     var completedToday: Int { habits.filter { $0.isCompleted(on: date) }.count }
+    /// Bugün beklenen alışkanlıklar (yapılanlar dahil); "x of y" ve halkanın paydası.
+    var expectedToday: Int { habits.filter { $0.isExpected(on: date, today: date) }.count }
+    /// Today widget'ının sırası: duraklatılanlar sonda.
+    var habitsForToday: [Habit] { WidgetRules.todayOrder(habits, today: date) }
 
     static let placeholder = HabitEntry(date: .now, habits: WidgetPreviewData.habits)
 }

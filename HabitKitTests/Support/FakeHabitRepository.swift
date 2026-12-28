@@ -63,6 +63,12 @@ final class FakeHabitRepository: HabitRepository {
         storedHabits[index].toggleCompletion(on: date)
     }
 
+    func setPauses(_ pauses: [PausePeriod], id: UUID) async throws {
+        try await passGate()
+        guard let index = storedHabits.firstIndex(where: { $0.id == id }) else { return }
+        storedHabits[index].pauses = pauses
+    }
+
     private func passGate() async throws {
         if isGateClosed {
             isWaitingAtGate = true

@@ -12,7 +12,7 @@ import Foundation
 nonisolated enum SampleData {
     static let launchArgument = "-ui-testing-sample-data"
 
-    /// "3", "5" ya da "long".
+    /// "3", "5", "long" ya da "goals" (haftalık hedef, duraklatma, tek gün kaçırma).
     static func habits(variant: String, today: Date = .now, calendar: Calendar = .current) -> [Habit] {
         let running = make("Running", icon: "figure.run", color: .green, streak: 13, density: 0.62, seed: 1,
                            details: "5 km before work", order: 0, today: today, calendar: calendar)
@@ -36,6 +36,22 @@ nonisolated enum SampleData {
                          details: "Twenty new words with flashcards, then a short review of yesterday's list",
                          order: 1, today: today, calendar: calendar),
                     water]
+        case "goals":
+            let todayDay = CalendarDay(today, timeZone: calendar.timeZone)
+            // Tek gün kaçırılmış: seri bozulmaz.
+            var tolerant = running
+            tolerant.completedDays.remove(todayDay.adding(days: -3))
+            var weekly = reading
+            weekly.goal = .timesPerWeek(3)
+            // Geçen ay bir hafta ve dört gün öncesinden beri duraklatılmış.
+            var paused = make("Meditate", icon: "brain.head.profile", color: .purple, streak: 3, density: 0.5, seed: 4,
+                              details: "10 minutes", order: 3, today: today, calendar: calendar)
+            paused.completedDays = paused.completedDays.filter { $0 < todayDay.adding(days: -4) || $0 > todayDay }
+            for offset in 0..<4 { paused.completedDays.insert(todayDay.adding(days: -8 - offset)) }
+            paused.completedDays = paused.completedDays.filter { $0 < todayDay.adding(days: -30) || $0 >= todayDay.adding(days: -23) }
+            paused.pauses = [PausePeriod(start: todayDay.adding(days: -30), end: todayDay.adding(days: -23)),
+                             PausePeriod(start: todayDay.adding(days: -4), end: nil)]
+            return [tolerant, weekly, water, paused]
         default:
             return [running, reading, water]
         }

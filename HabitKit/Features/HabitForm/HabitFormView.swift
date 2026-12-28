@@ -40,6 +40,7 @@ struct HabitFormView: View {
                     }
                 }
 
+                goalSection(ink: ink, field: field)
                 reminderSection(ink: ink, field: field)
                 iconSection(ink: ink, field: field)
                 colorSection(ink: ink)
@@ -83,6 +84,8 @@ struct HabitFormView: View {
             Text("Turn on notifications for HabitKit in Settings to get reminders.")
         }
         .animation(.snappy, value: viewModel.isReminderOn)
+        .animation(.snappy, value: viewModel.isWeekly)
+        .animation(.snappy, value: viewModel.showsGoalChangeNote)
         .animation(.snappy, value: viewModel.showsReminderWarning)
         // İzin Ayarlar'dan değişmiş olabilir: form açılınca ve uygulamaya dönünce yeniden bak.
         .task { await viewModel.refreshNotificationStatus() }
@@ -115,6 +118,81 @@ struct HabitFormView: View {
                 viewModel.reminderMinute = components.minute ?? 0
             }
         )
+    }
+
+    private func goalSection(ink: Color, field: Color) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Goal")
+                .displayFont(.headline)
+                .accessibilityAddTraits(.isHeader)
+
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 6) {
+                    goalChip("Every day", isSelected: !viewModel.isWeekly, ink: ink, field: field) { viewModel.isWeekly = false }
+                    goalChip("Weekly", isSelected: viewModel.isWeekly, ink: ink, field: field) { viewModel.isWeekly = true }
+                }
+
+                if viewModel.isWeekly {
+                    HStack(spacing: 12) {
+                        Text(viewModel.timesPerWeekText)
+                            .font(.headline)
+                            .contentTransition(.numericText())
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        stepButton("minus", label: "Fewer days", enabled: viewModel.canDecreaseTimesPerWeek, ink: ink) {
+                            viewModel.decreaseTimesPerWeek()
+                        }
+                        stepButton("plus", label: "More days", enabled: viewModel.canIncreaseTimesPerWeek, ink: ink) {
+                            viewModel.increaseTimesPerWeek()
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Times a week")
+                    .accessibilityValue("\(viewModel.timesPerWeek)")
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: viewModel.increaseTimesPerWeek()
+                        case .decrement: viewModel.decreaseTimesPerWeek()
+                        @unknown default: break
+                        }
+                    }
+                }
+
+                if viewModel.showsGoalChangeNote {
+                    Label("Changing the goal recalculates your streak.", systemImage: "info.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .accessibilityIdentifier("goal-change-note")
+                }
+            }
+            .padding(16)
+            .background(ink.opacity(0.1), in: .rect(cornerRadius: Radius.card, style: .continuous))
+        }
+    }
+
+    private func goalChip(_ title: String, isSelected: Bool, ink: Color, field: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(isSelected ? field : ink)
+                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                .background(isSelected ? ink : ink.opacity(0.1), in: .rect(cornerRadius: Radius.button, style: .continuous))
+                .contentShape(.rect(cornerRadius: Radius.button))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func stepButton(_ symbol: String, label: String, enabled: Bool, ink: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.headline.weight(.bold))
+                .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                .background(ink.opacity(0.1), in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .accessibilityLabel(label)
     }
 
     private func reminderSection(ink: Color, field: Color) -> some View {

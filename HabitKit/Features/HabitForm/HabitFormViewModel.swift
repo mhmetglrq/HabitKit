@@ -22,6 +22,10 @@ final class HabitFormViewModel {
     /// "More icons" açık mı. Seçili ikon gizli kısımdaysa açık başlar ki seçim görünsün.
     var showsAllIcons: Bool
 
+    /// Hedef. "Every day" seçiliyken de haftalık sayı tutulur: tekrar Weekly'ye geçince son seçim gelsin.
+    var isWeekly: Bool
+    private(set) var timesPerWeek: Int
+
     // Hatırlatıcı. Kapalıyken de saat ve günler tutulur: tekrar açınca son seçim gelsin.
     private(set) var isReminderOn: Bool
     var reminderHour: Int
@@ -57,6 +61,10 @@ final class HabitFormViewModel {
         reminderHour = (reminder ?? .default).hour
         reminderMinute = (reminder ?? .default).minute
         reminderWeekdays = (reminder ?? .default).weekdays
+
+        let goal: HabitGoal = if case .edit(let habit) = mode { habit.goal } else { .everyDay }
+        isWeekly = goal.isWeekly
+        timesPerWeek = goal.isWeekly ? goal.weeklyTarget : 3
 
         switch mode {
         case .create:
@@ -103,7 +111,7 @@ final class HabitFormViewModel {
     var draft: Habit {
         switch mode {
         case .create:
-            return Habit(name: trimmedName, details: trimmedDetails, icon: icon, color: color, reminder: reminder)
+            return Habit(name: trimmedName, details: trimmedDetails, icon: icon, color: color, reminder: reminder, goal: goal)
         case .edit(let original):
             // NEDEN orijinalden kopyalıyoruz? id, createdAt ve geçmiş tamamlamalar
             // düzenlemede korunmalı; sadece formdaki alanlar değişir.
@@ -113,8 +121,29 @@ final class HabitFormViewModel {
             habit.icon = icon
             habit.color = color
             habit.reminder = reminder
+            habit.goal = goal
             return habit
         }
+    }
+
+    private var goal: HabitGoal {
+        isWeekly ? .timesPerWeek(timesPerWeek) : .everyDay
+    }
+
+    // MARK: - Hedef
+
+    var canDecreaseTimesPerWeek: Bool { timesPerWeek > HabitGoal.weeklyRange.lowerBound }
+    var canIncreaseTimesPerWeek: Bool { timesPerWeek < HabitGoal.weeklyRange.upperBound }
+
+    func decreaseTimesPerWeek() { if canDecreaseTimesPerWeek { timesPerWeek -= 1 } }
+    func increaseTimesPerWeek() { if canIncreaseTimesPerWeek { timesPerWeek += 1 } }
+
+    var timesPerWeekText: String { timesPerWeek == 1 ? "Once a week" : "\(timesPerWeek) times a week" }
+
+    /// Düzenlemede hedef değiştiyse: seri saklanmıyor, yeni kurala göre baştan hesaplanacak.
+    var showsGoalChangeNote: Bool {
+        guard case .edit(let original) = mode else { return false }
+        return original.goal != goal
     }
 
     private var reminder: Reminder? {

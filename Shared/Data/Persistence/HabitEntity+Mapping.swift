@@ -18,6 +18,8 @@ extension HabitEntity {
                   createdAt: habit.createdAt,
                   completionDays: habit.completedDays.sorted().map(\.string))
         setReminder(habit.reminder)
+        weeklyTarget = habit.goal.weeklyTarget
+        setPauses(habit.pauses)
     }
 
     // completionDates'e yazılmaz: V1'den kalan yedek, dokunulmadan kalır.
@@ -28,11 +30,28 @@ extension HabitEntity {
         colorRaw = habit.color.rawValue
         completionDays = habit.completedDays.sorted().map(\.string)
         setReminder(habit.reminder)
+        weeklyTarget = habit.goal.weeklyTarget
+        setPauses(habit.pauses)
     }
 
     private func setReminder(_ reminder: Reminder?) {
         reminderMinutes = reminder?.minutesOfDay ?? -1
         reminderWeekdays = reminder?.weekdayMask ?? 0
+    }
+
+    // NEDEN iki paralel dizi? Şema V2'de böyle tanımlandı (C2); yeni bir şema geçişi gerekmesin.
+    // Açık uçlu dönemin bitişi boş metin.
+    func setPauses(_ pauses: [PausePeriod]) {
+        pauseStarts = pauses.map(\.start.string)
+        pauseEnds = pauses.map { $0.end?.string ?? "" }
+    }
+
+    var pauses: [PausePeriod] {
+        zip(pauseStarts, pauseEnds).compactMap { start, end in
+            guard let start = CalendarDay(string: start) else { return nil }
+            return PausePeriod(start: start, end: CalendarDay(string: end))
+        }
+        .sorted { $0.start < $1.start }
     }
 
     var days: Set<CalendarDay> {
@@ -53,6 +72,8 @@ extension HabitEntity {
               color: HabitColor(rawValue: colorRaw) ?? .blue,
               createdAt: createdAt,
               completedDays: days,
-              reminder: Reminder(minutesOfDay: reminderMinutes, weekdayMask: reminderWeekdays))
+              reminder: Reminder(minutesOfDay: reminderMinutes, weekdayMask: reminderWeekdays),
+              goal: HabitGoal(weeklyTarget: weeklyTarget),
+              pauses: pauses)
     }
 }

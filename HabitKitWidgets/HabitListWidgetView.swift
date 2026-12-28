@@ -31,7 +31,7 @@ private struct MediumView: View {
     @Environment(\.isAccented) private var isAccented
 
     var body: some View {
-        let (shown, overflow) = WidgetRules.visible(entry.habits, limit: 3)
+        let (shown, overflow) = WidgetRules.visible(entry.habitsForToday, limit: 3)
         if shown.isEmpty {
             EmptyWidgetView()
                 .containerBackground(for: .widget) { Color.surface }
@@ -44,6 +44,8 @@ private struct MediumView: View {
                         Rectangle().fill(.white.opacity(0.2)).frame(height: 1).padding(.horizontal, 16)
                     }
                     row(habit, isLast: index == shown.count - 1, overflow: overflow)
+                        // Duraklatılan satır sönük: bugün yapılacaklardan ayrılsın.
+                        .opacity(habit.isPaused(on: entry.date) ? 0.55 : 1)
                         .frame(maxHeight: .infinity)
                         .background(isAccented ? Color.clear : habit.color.field)
                 }
@@ -78,7 +80,7 @@ private struct MediumView: View {
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel("\(habit.name), \(habit.currentStreak(today: entry.date))-day streak")
+            .accessibilityLabel(StreakLabels.accessibility(for: habit, today: entry.date))
 
             WidgetCheckButton(habit: habit, today: entry.date, size: 32)
         }
@@ -120,12 +122,12 @@ private struct LargeView: View {
                 .containerBackground(for: .widget) { Color.summarySurface }
         } else {
             let summary = WeekSummary.make(habits: entry.habits, today: entry.date)
-            let (shown, overflow) = WidgetRules.visible(entry.habits, limit: 6)
+            let (shown, overflow) = WidgetRules.visible(entry.habitsForToday, limit: 6)
             VStack(alignment: .leading, spacing: 12) {
                 Link(destination: DeepLink.home.url) {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("\(entry.completedToday) of \(entry.habits.count)")
+                            Text("\(entry.completedToday) of \(entry.expectedToday)")
                                 .font(.system(size: 28, weight: .heavy).width(.expanded))
                                 .widgetAccentable()
                             Spacer()
@@ -137,7 +139,7 @@ private struct LargeView: View {
                     }
                     .foregroundStyle(.white)
                 }
-                .accessibilityLabel("\(entry.completedToday) of \(entry.habits.count) done today")
+                .accessibilityLabel("\(entry.completedToday) of \(entry.expectedToday) done today")
 
                 buttons(shown)
                     .frame(height: shown.count > 3 ? 112 : 76)
@@ -161,6 +163,7 @@ private struct LargeView: View {
         return LazyVGrid(columns: columns, spacing: 8) {
             ForEach(habits) { habit in
                 HabitToggleTile(habit: habit, today: entry.date)
+                    .opacity(habit.isPaused(on: entry.date) ? 0.5 : 1)
                     .frame(height: rows == 2 ? 52 : 76)
             }
         }
@@ -221,7 +224,7 @@ private struct RectangularView: View {
     let entry: HabitEntry
 
     var body: some View {
-        let (shown, overflow) = WidgetRules.visible(entry.habits, limit: 3)
+        let (shown, overflow) = WidgetRules.visible(entry.habitsForToday, limit: 3)
         Group {
             if shown.isEmpty {
                 Text("No habits yet")
@@ -242,7 +245,8 @@ private struct RectangularView: View {
                                 .frame(width: 66)
                         }
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(habit.isCompleted(on: entry.date) ? "\(habit.name), done today" : "\(habit.name), not done today")
+                        .accessibilityLabel(habit.isPaused(on: entry.date) ? "\(habit.name), paused"
+                            : habit.isCompleted(on: entry.date) ? "\(habit.name), done today" : "\(habit.name), not done today")
                     }
                 }
                 .overlay(alignment: .topTrailing) {

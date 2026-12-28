@@ -29,6 +29,7 @@ struct MonthCalendarView: View {
                         DayCell(
                             date: date,
                             isCompleted: viewModel.isCompleted(on: date),
+                            isPaused: viewModel.isPaused(on: date),
                             isToday: viewModel.isToday(date),
                             isFuture: viewModel.isFuture(date),
                             ink: ink,
@@ -116,6 +117,7 @@ private struct ChevronButtonStyle: ButtonStyle {
 private struct DayCell: View {
     let date: Date
     let isCompleted: Bool
+    let isPaused: Bool
     let isToday: Bool
     let isFuture: Bool
     let ink: Color
@@ -136,6 +138,9 @@ private struct DayCell: View {
                 .background {
                     if isCompleted {
                         shape.fill(ink)
+                    } else if isPaused && !isFuture {
+                        // Grid'deki gibi: duraklatılmış gün içi boş çerçeve.
+                        shape.strokeBorder(ink.opacity(0.6), lineWidth: 2.5)
                     } else if !isFuture {
                         shape.fill(ink.opacity(Metrics.emptyOpacity))
                     }
@@ -154,7 +159,7 @@ private struct DayCell: View {
         .disabled(isFuture)
         .sensoryFeedback(.selection, trigger: isCompleted)
         .accessibilityLabel(date.formatted(date: .abbreviated, time: .omitted))
-        .accessibilityValue(isCompleted ? "Done" : "Not done")
+        .accessibilityValue(isCompleted ? "Done" : isPaused ? "Paused" : "Not done")
         .accessibilityAddTraits(isCompleted ? .isSelected : [])
     }
 }

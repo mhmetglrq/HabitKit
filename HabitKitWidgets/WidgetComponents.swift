@@ -61,6 +61,9 @@ struct SevenDayDots: View {
                     let shape = RoundedRectangle(cornerRadius: proxy.size.width * cornerRatio, style: .continuous)
                     if done {
                         shape.fill(isAccented ? .white : filled).widgetAccentable()
+                    } else if habit.isPaused(on: day) {
+                        // Grid'deki gibi: duraklatılmış gün içi boş çerçeve.
+                        shape.strokeBorder((isAccented ? Color.white : filled).opacity(0.6), lineWidth: max(1, proxy.size.width * 0.16))
                     } else {
                         shape.fill(isAccented ? Color.white.opacity(accentedEmptyOpacity) : (empty ?? filled.opacity(Metrics.emptyOpacity)))
                     }
@@ -98,7 +101,7 @@ struct WidgetWeekColumns: View {
     }
 
     private func column(_ day: WeekSummary.Day, isToday: Bool) -> some View {
-        let count = max(summary.habitCount, 1)
+        let count = max(day.expectedCount, 1)
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         // Dilimler arası ince boşluk: aynı renkli komşu dilimler birbirinden ayrılsın.
         return VStack(spacing: isAccented ? 1.5 : 2) {

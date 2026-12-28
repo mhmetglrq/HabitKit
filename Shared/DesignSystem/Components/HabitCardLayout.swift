@@ -70,7 +70,6 @@ struct HabitCardLayout<Check: View, Grid: View>: View {
     }
 
     static func streakText(for habit: Habit, today: Date) -> String {
-        let streak = habit.currentStreak(today: today)
-        return streak == 0 ? "No streak yet" : "\(streak)-day streak"
+        StreakLabels.cardLine(for: habit, today: today)
     }
 }

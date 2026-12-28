@@ -25,6 +25,19 @@ struct CalendarDayTests {
         calendar(timeZone).date(from: DateComponents(year: year, month: month, day: day))!
     }
 
+    @Test("Day number matches calendar arithmetic, weekday included")
+    func dayNumber() {
+        let epoch = CalendarDay(year: 1970, month: 1, day: 1)
+        #expect(epoch.dayNumber == 0)
+        var current = CalendarDay(year: 1999, month: 12, day: 25)
+        // Artık yıllar (2000, 2024, 2028) ve 2100 (artık değil) dahil.
+        for _ in 0..<40 {
+            #expect(current.dayNumber == epoch.days(to: current))
+            #expect(((current.dayNumber % 7 + 7 + 4) % 7) + 1 == current.weekday)
+            current = current.adding(days: 1_000 + 7)
+        }
+    }
+
     @Test("Day round-trips through its text form and rejects invalid text")
     func textForm() {
         let day = CalendarDay(year: 2026, month: 3, day: 8)

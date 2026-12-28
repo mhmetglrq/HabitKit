@@ -14,6 +14,8 @@ struct StaticHabitGrid: View {
     let isFilled: (Date) -> Bool
     var today: Date = .now
     var emptyOpacity: Double = Metrics.emptyOpacity
+    /// Duraklatılmış gün: içi boş çerçeve.
+    var isPaused: (Date) -> Bool = { _ in false }
     var calendar: Calendar = .current
 
     // Hücreler arası boşluğun hücreye oranı; tasarımdaki sıklığa yakın.
@@ -51,9 +53,19 @@ struct StaticHabitGrid: View {
         if let date {
             // NEDEN renk değil opaklık? Widget'ın tinted görünümünde renk kayboluyor ama
             // opaklık farkı kalıyor; dolu/boş ayrımı her görünümde aynı yolla yapılsın.
-            RoundedRectangle(cornerRadius: size * 0.3)
-                .fill(color.opacity(isFilled(date) ? 1 : emptyOpacity))
-                .frame(width: size, height: size)
+            let shape = RoundedRectangle(cornerRadius: size * 0.3)
+            Group {
+                if isFilled(date) {
+                    shape.fill(color)
+                } else if isPaused(date) {
+                    // NEDEN çerçeve? Kaçırılan günden ayrılsın ama dolu gibi de görünmesin;
+                    // tinted görünümde de şekil farkı kalır.
+                    shape.strokeBorder(color.opacity(0.6), lineWidth: max(1, size * 0.16))
+                } else {
+                    shape.fill(color.opacity(emptyOpacity))
+                }
+            }
+            .frame(width: size, height: size)
         } else {
             Color.clear.frame(width: size, height: size)
         }

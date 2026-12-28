@@ -71,6 +71,20 @@ nonisolated struct CalendarDay: Hashable, Comparable, Codable, Sendable, CustomS
         return utc.dateComponents([.day], from: date(timeZone: Self.utc), to: other.date(timeZone: Self.utc)).day!
     }
 
+    /// 1970-01-01'den bu yana gün sayısı.
+    // NEDEN takvimsiz hesap? Seri hesabı yüzlerce günü dolaşıyor; her gün için Calendar kurmak
+    // widget'ın sınırlı süresinde pahalı. Miladi takvimin sabit kuralıyla birebir aynı sonuç.
+    var dayNumber: Int {
+        // Howard Hinnant, days_from_civil.
+        let y = month <= 2 ? year - 1 : year
+        let era = (y >= 0 ? y : y - 399) / 400
+        let yearOfEra = y - era * 400
+        let shiftedMonth = month > 2 ? month - 3 : month + 9
+        let dayOfYear = (153 * shiftedMonth + 2) / 5 + day - 1
+        let dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear
+        return era * 146_097 + dayOfEra - 719_468
+    }
+
     /// 1 = pazar ... 7 = cumartesi (Calendar ile aynı numaralama).
     var weekday: Int {
         Self.gregorian(Self.utc).component(.weekday, from: date(timeZone: Self.utc))
