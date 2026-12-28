@@ -32,8 +32,8 @@ final class ViewModelFactory {
         HabitListViewModel(repository: repository, addHabitUseCase: addHabitUseCase)
     }
 
-    func makeFormViewModel(mode: HabitFormViewModel.Mode) -> HabitFormViewModel {
-        HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: addHabitUseCase)
+    func makeFormViewModel(mode: HabitFormViewModel.Mode, existingColors: [HabitColor] = []) -> HabitFormViewModel {
+        HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: addHabitUseCase, existingColors: existingColors)
     }
 
     func makeDetailViewModel(habit: Habit) -> HabitDetailViewModel {

@@ -100,7 +100,8 @@ struct WidgetWeekColumns: View {
     private func column(_ day: WeekSummary.Day, isToday: Bool) -> some View {
         let count = max(summary.habitCount, 1)
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        return VStack(spacing: isAccented ? 1.5 : 0) {
+        // Dilimler arası ince boşluk: aynı renkli komşu dilimler birbirinden ayrılsın.
+        return VStack(spacing: isAccented ? 1.5 : 2) {
             ForEach((0..<count).reversed(), id: \.self) { slot in
                 let done = slot < day.completedColors.count
                 if isAccented {

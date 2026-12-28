@@ -30,7 +30,8 @@ final class HabitFormViewModel {
     private let repository: HabitRepository
     private let addHabitUseCase: AddHabitUseCase
 
-    init(mode: Mode, repository: HabitRepository, addHabitUseCase: AddHabitUseCase) {
+    /// `existingColors`: mevcut alışkanlıkların renkleri; yeni alışkanlığın varsayılan rengini seçmek için.
+    init(mode: Mode, repository: HabitRepository, addHabitUseCase: AddHabitUseCase, existingColors: [HabitColor] = []) {
         self.mode = mode
         self.repository = repository
         self.addHabitUseCase = addHabitUseCase
@@ -40,7 +41,7 @@ final class HabitFormViewModel {
             name = ""
             details = ""
             icon = HabitSymbols.featured[5]
-            color = .purple
+            color = HabitColor.suggested(avoiding: existingColors)
         case .edit(let habit):
             name = habit.name
             details = habit.details

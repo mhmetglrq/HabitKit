@@ -42,7 +42,7 @@ struct HabitListView: View {
         // NEDEN tam ekran? Form seçilen rengi tüm ekrana yayıyor; sheet'te üst kısım
         // karartılmış arka planda kalıp durum çubuğu renkli zeminden kopuyordu.
         .fullScreenCover(isPresented: $isShowingForm, onDismiss: reload) {
-            HabitFormView(viewModel: factory.makeFormViewModel(mode: .create))
+            HabitFormView(viewModel: factory.makeFormViewModel(mode: .create, existingColors: viewModel.habits.map(\.color)))
         }
         // Paywall tam ekran: koyu zemin durum çubuğunun arkasına kadar uzansın.
         .fullScreenCover(isPresented: $isShowingPaywall) {

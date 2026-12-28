@@ -40,7 +40,8 @@ struct WeekColumns: View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
         // Yapılanlar alttan üste, listedeki sırayla dizilir; kalan dilimler boş renkte.
-        return VStack(spacing: 0) {
+        // Dilimler arası ince boşluk: aynı renkli komşu alışkanlıklar tek dilim gibi görünmesin.
+        return VStack(spacing: 2) {
             ForEach((0..<count).reversed(), id: \.self) { slot in
                 Rectangle()
                     .fill(slot < day.completedColors.count ? day.completedColors[slot].field : emptyColor)

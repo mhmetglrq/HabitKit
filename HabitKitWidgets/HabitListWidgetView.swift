@@ -36,7 +36,8 @@ private struct MediumView: View {
             EmptyWidgetView()
                 .containerBackground(for: .widget) { Color.surface }
         } else {
-            VStack(spacing: 0) {
+            // Satırlar arası ince boşluk: aynı renkli komşu satırlar tek bant gibi görünmesin.
+            VStack(spacing: isAccented ? 0 : 2) {
                 ForEach(Array(shown.enumerated()), id: \.element.id) { index, habit in
                     if isAccented && index > 0 {
                         // Renkli bantlar yokken satırlar ince bir çizgiyle ayrılır.
@@ -48,7 +49,8 @@ private struct MediumView: View {
                 }
             }
             .containerBackground(for: .widget) {
-                if isAccented { Color.clear } else { shown.last!.color.field }
+                // Boşluklardan görünen zemin.
+                if isAccented { Color.clear } else { Color.surface }
             }
         }
     }
@@ -61,10 +63,12 @@ private struct MediumView: View {
                     HabitIcon(name: habit.icon)
                         .font(.body.weight(.semibold))
                         .frame(width: 24)
+                    // Uygulamadaki kart başlığı gibi heavy + expanded; sığmazsa sondan kısalır.
                     Text(habit.name)
-                        .font(.display(.subheadline))
+                        .font(.system(.subheadline).weight(.heavy).width(.expanded))
+                        .fontWeight(.heavy)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     SevenDayDots(habit: habit, today: entry.date, filled: ink, empty: ink.opacity(0.18), spacing: 3)
                         .frame(width: 98)
@@ -80,9 +84,10 @@ private struct MediumView: View {
         .padding(.horizontal, 16)
         .overlay(alignment: .bottomTrailing) {
             if isLast && overflow > 0 {
+                // Noktaların altında; widget'ın yuvarlak köşesi kesmesin diye köşeden uzakta.
                 OverflowBadge(count: overflow, foreground: ink)
-                    .padding(.trailing, 6)
-                    .padding(.bottom, 2)
+                    .padding(.trailing, 58)
+                    .padding(.bottom, 1)
             }
         }
     }
@@ -214,7 +219,8 @@ private struct RectangularView: View {
                             Text(habit.name)
                                 .font(.system(size: 12, weight: .bold))
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.75)
+                                // Ölçekleme yok: üç isim de aynı puntoda kalsın, uzun olan sondan kısalsın.
+                                .truncationMode(.tail)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             SevenDayDots(habit: habit, today: entry.date, filled: .white,
                                          empty: .white.opacity(accentedEmptyOpacity), spacing: 2)

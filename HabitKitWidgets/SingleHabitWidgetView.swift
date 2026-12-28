@@ -32,7 +32,8 @@ private struct SmallHabitView: View {
         if let habit = entry.habit {
             let ink = isAccented ? Color.white : habit.color.ink
             VStack(alignment: .leading, spacing: 0) {
-                // İsim tam genişlikte: kontrol butonunun yanına sıkışınca kısa isimler bile kesiliyordu.
+                // İsim kendi satırında, butonun altında: hiçbir isim uzunluğunda ya da seri
+                // genişliğinde butonla çakışmasın.
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top) {
                         Text("\(habit.currentStreak(today: entry.date))")
@@ -46,8 +47,9 @@ private struct SmallHabitView: View {
                     Text(habit.name)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .padding(.top, -6)
+                        .minimumScaleFactor(0.8)
+                        .truncationMode(.tail)
+                        .padding(.top, 2)
                 }
                 .foregroundStyle(ink)
                 .accessibilityElement(children: .contain)

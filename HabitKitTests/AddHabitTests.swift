@@ -18,13 +18,14 @@ struct AddHabitTests {
     private func makeFormViewModel(
         mode: HabitFormViewModel.Mode = .create,
         repository: FakeHabitRepository,
-        isPro: Bool = false
+        isPro: Bool = false,
+        existingColors: [HabitColor] = []
     ) -> HabitFormViewModel {
         let useCase = AddHabitUseCase(
             repository: repository,
             entitlements: FakeEntitlementService(isPro: isPro)
         )
-        return HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: useCase)
+        return HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: useCase, existingColors: existingColors)
     }
 
     @Test("Add is rejected at free limit")
@@ -142,5 +143,33 @@ struct AddHabitTests {
     func iconListHasNoDuplicates() {
         #expect(Set(HabitSymbols.all).count == HabitSymbols.all.count)
         #expect(HabitSymbols.featured.count == 12)
+    }
+
+    @Test("Default color is the first unused color")
+    func defaultColorFirstUnused() {
+        #expect(HabitColor.suggested(avoiding: []) == .red)
+        #expect(HabitColor.suggested(avoiding: [.red, .yellow]) == .orange)
+        #expect(HabitColor.suggested(avoiding: [.purple, .purple, .red]) == .orange)
+    }
+
+    @Test("Default color is the least used when every color is taken")
+    func defaultColorLeastUsed() {
+        let all = HabitColor.allCases
+        // Her renk bir kez, maviden başka hepsi iki kez: en az kullanılan mavi.
+        let used = all + all.filter { $0 != .blue }
+        #expect(HabitColor.suggested(avoiding: used) == .blue)
+        // Eşitlikte sırada önce gelen.
+        #expect(HabitColor.suggested(avoiding: all) == .red)
+    }
+
+    @Test("New habit form starts with the suggested color, edit keeps the habit's color")
+    func formUsesSuggestedColor() {
+        let repository = FakeHabitRepository()
+        let create = makeFormViewModel(repository: repository, existingColors: [.red, .orange])
+        #expect(create.color == .yellow)
+
+        let habit = Habit(name: "Run", icon: "figure.run", color: .red)
+        let edit = makeFormViewModel(mode: .edit(habit), repository: repository, existingColors: [.red])
+        #expect(edit.color == .red)
     }
 }
