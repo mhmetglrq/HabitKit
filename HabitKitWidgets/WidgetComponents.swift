@@ -147,11 +147,19 @@ struct EmptyWidgetView: View {
 struct OverflowBadge: View {
     let count: Int
     var foreground: Color = .primary
+    /// Renkli zeminde ayrışsın diye hafif dolgulu kapsül içinde.
+    var isCapsule = false
 
     var body: some View {
         Text("+\(count)")
-            .font(.caption.weight(.heavy))
+            .font(.footnote.weight(.heavy))
             .foregroundStyle(foreground)
+            .padding(.horizontal, isCapsule ? 7 : 0)
+            .padding(.vertical, isCapsule ? 2 : 0)
+            .background {
+                if isCapsule { Capsule().fill(foreground.opacity(0.14)) }
+            }
+            .fixedSize()
             .accessibilityLabel("\(count) more habits")
     }
 }

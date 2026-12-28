@@ -63,15 +63,17 @@ private struct MediumView: View {
                     HabitIcon(name: habit.icon)
                         .font(.body.weight(.semibold))
                         .frame(width: 24)
-                    // Uygulamadaki kart başlığı gibi heavy + expanded; sığmazsa sondan kısalır.
-                    Text(habit.name)
-                        .font(.system(.subheadline).weight(.heavy).width(.expanded))
-                        .fontWeight(.heavy)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 6) {
+                        RowTitle(name: habit.name)
+                        if isLast && overflow > 0 {
+                            // Son satırda ismin yanında: kenarlara ve köşeye yapışmadan okunur dursun.
+                            OverflowBadge(count: overflow, foreground: ink, isCapsule: true)
+                                .layoutPriority(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     SevenDayDots(habit: habit, today: entry.date, filled: ink, empty: ink.opacity(0.18), spacing: 3)
-                        .frame(width: 98)
+                        .frame(width: 84)
                 }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -82,14 +84,27 @@ private struct MediumView: View {
         }
         .foregroundStyle(ink)
         .padding(.horizontal, 16)
-        .overlay(alignment: .bottomTrailing) {
-            if isLast && overflow > 0 {
-                // Noktaların altında; widget'ın yuvarlak köşesi kesmesin diye köşeden uzakta.
-                OverflowBadge(count: overflow, foreground: ink)
-                    .padding(.trailing, 58)
-                    .padding(.bottom, 1)
-            }
+    }
+}
+
+/// Satır başlığı: önce uygulamadaki kart gibi heavy + expanded; sığmazsa aynı kalınlıkta
+/// normal genişliğe geçer, o da sığmazsa sondan kısalır.
+private struct RowTitle: View {
+    let name: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            text(width: .expanded).fixedSize(horizontal: true, vertical: false)
+            text(width: .standard)
         }
+    }
+
+    private func text(width: Font.Width) -> some View {
+        Text(name)
+            .font(.system(.subheadline, weight: .heavy).width(width))
+            .fontWeight(.heavy)
+            .lineLimit(1)
+            .truncationMode(.tail)
     }
 }
 

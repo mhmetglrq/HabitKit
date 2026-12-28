@@ -59,6 +59,8 @@ struct HabitCardLayout<Check: View, Grid: View>: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(habit.name)
                 .displayFont(.title3)
+                // NEDEN ayrıca? Widget'ta fonttaki kalınlık tek başına uygulanmıyor, başlık ince çıkıyordu.
+                .fontWeight(.heavy)
                 .lineLimit(titleLineLimit)
                 .truncationMode(.tail)
                 .fixedSize(horizontal: false, vertical: titleLineLimit == nil)
