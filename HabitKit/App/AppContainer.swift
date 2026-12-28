@@ -16,17 +16,16 @@ final class AppContainer {
     let suggestionService: HabitSuggestionService?
     let viewModelFactory: ViewModelFactory
 
-    init(inMemory: Bool = false){
-        // NEDEN .none? App Group entitlement'ı varken varsayılan (.automatic) store'u kendiliğinden
-        // grup container'ına koyuyor; mevcut kullanıcıların uygulama container'ındaki verisi
-        // görünmez olurdu. Taşıma ayrı ve kontrollü bir migration adımında yapılacak.
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: inMemory, groupContainer: .none)
-
+    init(inMemory: Bool = false, locations: StoreLocations = .live) {
         do {
-            modelContainer = try ModelContainer(
-                for: HabitEntity.self,
-                configurations: configuration
-            )
+            if inMemory {
+                modelContainer = try HabitStore.makeInMemoryContainer()
+            } else {
+                // Migration burada, container kurulmadan önce çalışır; hangi store'un açılacağını o seçer.
+                // Grup container'ı varken .app rolü her zaman bir adres döndürür.
+                let url = HabitStore.storeURL(for: .app, locations: locations) ?? locations.legacyStore
+                modelContainer = try HabitStore.makeContainer(at: url)
+            }
         } catch {
             fatalError("ModelContainer oluşturulamadı: \(error)")
         }
@@ -35,7 +34,7 @@ final class AppContainer {
         Self.insertSampleDataIfRequested(into: modelContainer, inMemory: inMemory)
         #endif
 
-        habitRepository = SwiftDataHabitRepository(context: modelContainer.mainContext)
+        habitRepository = SwiftDataHabitRepository(container: modelContainer)
         entitlementService = LocalEntitlementService()
         suggestionService = Self.makeSuggestionService()
         viewModelFactory = ViewModelFactory(

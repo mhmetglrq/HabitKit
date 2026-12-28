@@ -11,12 +11,20 @@ import SwiftData
 @MainActor
 final class SwiftDataHabitRepository: HabitRepository {
     
-    private let context: ModelContext
+    private let container: ModelContainer
     private let calendar: Calendar
-    
-    init(context: ModelContext, calendar: Calendar = .current) {
-        self.context = context
+
+    init(container: ModelContainer, calendar: Calendar = .current) {
+        self.container = container
         self.calendar = calendar
+    }
+
+    // NEDEN her işlemde yeni context? Widget aynı store'a başka bir süreçten yazıyor. Uzun ömürlü
+    // bir context önbelleğindeki eski değerleri döndürür; taze context diskteki son hali okur.
+    private func makeContext() -> ModelContext {
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        return context
     }
     
     func fetchHabits() async throws -> [Habit] {
@@ -24,11 +32,12 @@ final class SwiftDataHabitRepository: HabitRepository {
             sortBy: [SortDescriptor(\.createdAt)]
         )
         
-        return try context.fetch(descriptor).map{ $0.toDomain() }
+        return try makeContext().fetch(descriptor).map { $0.toDomain() }
     }
     
     func saveHabit(_ habit: Habit) async throws {
-        if let entity = try entity(id: habit.id) {
+        let context = makeContext()
+        if let entity = try entity(id: habit.id, in: context) {
             entity.update(from:habit)
         } else {
             context.insert(HabitEntity(from: habit))
@@ -38,13 +47,15 @@ final class SwiftDataHabitRepository: HabitRepository {
     }
     
     func deleteHabit(id: UUID) async throws {
-        guard let entity = try entity(id: id) else { return }
+        let context = makeContext()
+        guard let entity = try entity(id: id, in: context) else { return }
         context.delete(entity)
         try context.save()
     }
     
     func toggleCompletion(id: UUID, on date: Date) async throws {
-        guard let entity = try entity(id: id ) else { return }
+        let context = makeContext()
+        guard let entity = try entity(id: id, in: context) else { return }
         
         let day = calendar.startOfDay(for: date)
         
@@ -56,7 +67,7 @@ final class SwiftDataHabitRepository: HabitRepository {
         try context.save()
     }
     
-    private func entity(id: UUID) throws -> HabitEntity? {
+    private func entity(id: UUID, in context: ModelContext) throws -> HabitEntity? {
         var descriptor = FetchDescriptor<HabitEntity>(
             predicate: #Predicate{ $0.id == id }
         )
