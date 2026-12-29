@@ -252,12 +252,14 @@ final class HabitKitUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Export Backup"].exists)
         XCTAssertTrue(app.buttons["Import Backup"].exists)
         // Testlerde iCloud yok: otomatik yedek kapalı görünür, uygulama çalışır.
-        XCTAssertTrue(app.staticTexts["Off"].exists)
-        XCTAssertTrue(app.staticTexts["Reminders"].exists)
-        XCTAssertTrue(app.staticTexts["Version"].exists)
+        let iCloud = app.descendants(matching: .any).matching(identifier: "icloud-backup-status").firstMatch
+        XCTAssertTrue(iCloud.exists)
+        XCTAssertTrue("\(iCloud.label) \(iCloud.value ?? "")".contains("Off"), iCloud.debugDescription)
+        XCTAssertTrue(app.staticTexts["Reminders"].exists || app.otherElements["Reminders"].exists)
+        XCTAssertTrue(app.staticTexts["Version"].exists || app.otherElements["Version"].exists)
         attachScreenshot("Settings")
 
-        app.buttons["Archive"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Archive'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Archived habits appear here."].waitForExistence(timeout: 3))
     }
 
