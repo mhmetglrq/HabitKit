@@ -7,6 +7,11 @@
 
 import XCTest
 
+private enum StoreKitIDs {
+    static let yearly = "com.nevereverstudio.HabitKit.pro.yearly"
+    static let lifetime = "com.nevereverstudio.HabitKit.pro.lifetime"
+}
+
 final class HabitKitUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -150,7 +155,21 @@ final class HabitKitUITests: XCTestCase {
 
         app.buttons["Add Habit"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Your three spots are full"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["Pro is coming soon"].isEnabled)
+        // Ürünler StoreKit'ten: scheme'de .storekit yoksa yüklenemez, yeniden deneme görünür.
+        let yearly = app.buttons[StoreKitIDs.yearly]
+        let unavailable = app.descendants(matching: .any).matching(identifier: "paywall-unavailable").firstMatch
+        let loaded = NSPredicate { _, _ in yearly.exists || unavailable.exists }
+        wait(for: [XCTNSPredicateExpectation(predicate: loaded, object: nil)], timeout: 10)
+        if yearly.exists {
+            XCTAssertTrue(app.buttons[StoreKitIDs.lifetime].exists)
+            XCTAssertTrue(app.buttons["Continue"].isEnabled)
+        } else {
+            XCTAssertFalse(app.buttons["Continue"].isEnabled)
+            XCTAssertTrue(app.buttons["Try Again"].exists)
+        }
+        XCTAssertTrue(app.buttons["Restore Purchases"].exists)
+        XCTAssertTrue(app.buttons["Manage Subscription"].exists)
+        XCTAssertTrue(app.links["Terms of Use"].exists || app.buttons["Terms of Use"].exists)
         attachScreenshot("Paywall at free limit")
 
         app.buttons["Not now"].tap()

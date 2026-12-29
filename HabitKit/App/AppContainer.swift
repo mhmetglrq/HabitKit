@@ -14,6 +14,7 @@ final class AppContainer {
     let modelContainer: ModelContainer
     let habitRepository: HabitRepository
     let entitlementService: EntitlementService
+    let proStore: StoreKitProStore
     let suggestionService: HabitSuggestionService?
     let viewModelFactory: ViewModelFactory
     let reminderSync: SyncRemindersUseCase
@@ -66,7 +67,11 @@ final class AppContainer {
                 try? await kilimArchive.dayEdited(date, habits: habits, now: now())
             }
         )
-        entitlementService = LocalEntitlementService()
+        // Bellek içi store'da (testler) son bilinen Pro durumu okunmaz ve yazılmaz.
+        let pro = StoreKitProStore(defaults: inMemory ? nil : .standard)
+        proStore = pro
+        entitlementService = pro
+        if !inMemory { pro.start() }
         suggestionService = Self.makeSuggestionService()
         let backupStore = SwiftDataBackupStore(container: modelContainer)
         // Bellek içi store'da (testler) iCloud'a yazılmaz.
