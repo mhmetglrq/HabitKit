@@ -85,6 +85,9 @@ struct HabitDetailView: View {
                             .buttonStyle(.pill(.outlined, tint: ink))
                             .disabled(viewModel.isChangingPause)
                     }
+                    Button("Archive habit") { Task { await viewModel.archive() } }
+                        .buttonStyle(.pill(.outlined, tint: ink))
+                        .disabled(viewModel.isArchiving)
                     Button("Delete habit") { isConfirmingDelete = true }
                         .buttonStyle(.pill(.outlined, tint: ink))
                         .disabled(viewModel.isDeleting)

@@ -48,4 +48,14 @@ final class WritesObservingHabitRepository: HabitRepository {
         try await base.setPauses(pauses, id: id)
         onWrite()
     }
+
+    func reorderHabits(_ ids: [UUID]) async throws {
+        try await base.reorderHabits(ids)
+        onWrite()
+    }
+
+    func setArchived(_ day: CalendarDay?, pauses: [PausePeriod], id: UUID) async throws {
+        try await base.setArchived(day, pauses: pauses, id: id)
+        onWrite()
+    }
 }

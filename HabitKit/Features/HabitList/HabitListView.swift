@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct HabitListView: View {
     @State private var viewModel: HabitListViewModel
@@ -11,6 +12,9 @@ struct HabitListView: View {
     @State private var isShowingPaywall = false
     @State private var isShowingSuggestions = false
     @State private var isShowingKilims = false
+    @State private var isShowingArchive = false
+    /// Sürüklenen kart.
+    @State private var dragging: UUID?
     @State private var path: [Habit] = []
 
     @Environment(ViewModelFactory.self) private var factory
@@ -63,6 +67,9 @@ struct HabitListView: View {
                 past: viewModel.pastKilims,
                 today: CalendarDay(viewModel.today)
             )
+        }
+        .sheet(isPresented: $isShowingArchive, onDismiss: reload) {
+            ArchivedHabitsView(viewModel: viewModel)
         }
         .task { await viewModel.load() }
         // Widget'lardan gelen adresler: detay, ana ekran ya da form.
@@ -151,11 +158,32 @@ struct HabitListView: View {
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("HabitCard")
                         .accessibilityAction(named: "Show details") { path.append(habit) }
+                        .accessibilityAction(named: "Move up") { Task { await viewModel.move(habit, by: -1) } }
+                        .accessibilityAction(named: "Move down") { Task { await viewModel.move(habit, by: 1) } }
+                        // Basılı tutup sürükleyerek sıralama; sıra bırakınca yazılır.
+                        // NEDEN kart menüsü yok? Basılı tutmayı menü alıp sürüklemeyi engelliyordu;
+                        // arşivleme detay ekranında.
+                        .onDrag {
+                            dragging = habit.id
+                            return NSItemProvider(object: habit.id.uuidString as NSString)
+                        }
+                        .onDrop(of: [.text], delegate: CardDropDelegate(target: habit.id, dragging: $dragging, viewModel: viewModel))
                     }
+                }
+
+                if !viewModel.archivedHabits.isEmpty {
+                    Button("Archived (\(viewModel.archivedHabits.count))") { isShowingArchive = true }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.secondaryText)
+                        .padding(.top, 8)
+                        .accessibilityIdentifier("archived-link")
                 }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
+            .animation(.snappy, value: viewModel.habits.map(\.id))
+            // Kartların arasına ya da dışına bırakılsa da sıra yazılsın.
+            .onDrop(of: [.text], delegate: CardDropDelegate(target: nil, dragging: $dragging, viewModel: viewModel))
         }
         .refreshable { await viewModel.load() }
     }
@@ -264,6 +292,30 @@ struct HabitListView: View {
 
     private func reload() {
         Task { await viewModel.load() }
+    }
+}
+
+/// Sürüklenen kart başka bir kartın üstüne gelince yer değiştirir; bırakınca sıra kaydedilir.
+private struct CardDropDelegate: DropDelegate {
+    /// nil: listenin kendisi (sadece kaydeder).
+    let target: UUID?
+    @Binding var dragging: UUID?
+    let viewModel: HabitListViewModel
+
+    func dropEntered(info: DropInfo) {
+        guard let dragging, let target else { return }
+        viewModel.move(dragging, to: target)
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        guard dragging != nil else { return false }
+        dragging = nil
+        Task { await viewModel.saveOrder() }
+        return true
     }
 }
 

@@ -46,7 +46,7 @@ struct HabitEntityQuery: EntityQuery {
     }
 
     func suggestedEntities() async throws -> [HabitAppEntity] {
-        await WidgetData.habits().map(HabitAppEntity.init)
+        await WidgetData.habits().filter { !$0.isArchived }.map(HabitAppEntity.init)
     }
 }
 

@@ -11,7 +11,13 @@ import Observation
 @MainActor
 @Observable
 final class HabitListViewModel {
-    private(set) var habits: [Habit] = []
+    /// Arşivdekiler dahil, listedeki sırayla. Kilim bunlardan hesaplanır.
+    // NEDEN arşivdekiler de? Arşivlenen alışkanlığın arşivden önceki işaretleri bu haftanın
+    // kilimini değiştirmesin; arşiv gününden sonrası zaten beklenmiyor (Habit.effectivePauses).
+    private(set) var allHabits: [Habit] = []
+    /// Today listesi: arşivde olmayanlar.
+    var habits: [Habit] { allHabits.filter { !$0.isArchived } }
+    var archivedHabits: [Habit] { allHabits.filter(\.isArchived) }
     private(set) var isLoading = false
     private(set) var hasLoaded = false
     // Grid ve kartlar bu değeri okur; yenilemede güncellenince gün değişimi ekrana yansır.
@@ -32,6 +38,7 @@ final class HabitListViewModel {
     private let repository: HabitRepository
     private let addHabitUseCase: AddHabitUseCase
     private let kilimArchive: KilimArchive?
+    private let archiveUseCase: ArchiveHabitUseCase
     private let calendar: Calendar
     private let now: () -> Date
 
@@ -40,6 +47,8 @@ final class HabitListViewModel {
         self.repository = repository
         self.addHabitUseCase = addHabitUseCase
         self.kilimArchive = kilimArchive
+        self.archiveUseCase = ArchiveHabitUseCase(repository: repository, addHabitUseCase: addHabitUseCase,
+                                                  timeZone: calendar.timeZone)
         self.calendar = calendar
         self.now = now
         self.today = now()
@@ -51,7 +60,7 @@ final class HabitListViewModel {
     var currentKilim: KilimWeek {
         KilimWeaver.week(
             starting: KilimWeaver.weekStart(containing: todayDay, firstWeekday: calendar.firstWeekday),
-            habits: habits, today: todayDay, firstWeekday: calendar.firstWeekday, timeZone: calendar.timeZone
+            habits: allHabits, today: todayDay, firstWeekday: calendar.firstWeekday, timeZone: calendar.timeZone
         )
     }
 
@@ -88,7 +97,7 @@ final class HabitListViewModel {
         today = now()
 
         do {
-            habits = try await repository.fetchHabits()
+            allHabits = try await repository.fetchHabits()
             hasLoaded = true
             loadError = nil
             await refreshKilims()
@@ -106,12 +115,12 @@ final class HabitListViewModel {
     }
 
     func toggle(_ habit: Habit, on date: Date) async {
-        guard let index = habits.firstIndex(where: { $0.id == habit.id }) else { return }
+        guard let index = allHabits.firstIndex(where: { $0.id == habit.id }) else { return }
 
         // Optimistic: kullanıcı dokunduğu anda sonucu görsün; uzak repository'de
         // gecikme olsa bile buton ve grid beklemeden güncellenir.
         let before = currentKilim
-        habits[index].toggleCompletion(on: date, calendar: calendar)
+        allHabits[index].toggleCompletion(on: date, calendar: calendar)
         celebrateIfNeeded(before: before, after: currentKilim, day: CalendarDay(date, timeZone: calendar.timeZone))
 
         do {
@@ -120,8 +129,8 @@ final class HabitListViewModel {
             // Index yeniden aranıyor: await sırasında liste değişmiş (ör. silme) olabilir.
             // Eski kopyayı geri yazmak yerine sadece bu günü geri çeviriyoruz; böylece
             // bu arada başka bir güne yapılmış işaretleme ezilmez.
-            if let i = habits.firstIndex(where: { $0.id == habit.id }) {
-                habits[i].toggleCompletion(on: date, calendar: calendar)
+            if let i = allHabits.firstIndex(where: { $0.id == habit.id }) {
+                allHabits[i].toggleCompletion(on: date, calendar: calendar)
             }
             celebration = nil
             errorMessage = error.localizedDescription
@@ -144,23 +153,73 @@ final class HabitListViewModel {
     private func refreshKilims() async {
         guard let kilimArchive else { return }
         // Arşiv hatası listeyi engellemesin; bir sonraki yüklemede tekrar denenir.
-        if let weeks = try? await kilimArchive.refresh(habits: habits, now: today) {
+        if let weeks = try? await kilimArchive.refresh(habits: allHabits, now: today) {
             pastKilims = weeks
         }
     }
 
+    /// Kalıcı silme (arşiv ekranından).
     func delete(_ habit: Habit) async {
-        guard let index = habits.firstIndex(where: { $0.id == habit.id }) else { return }
-        let removed = habits.remove(at: index)
+        guard let index = allHabits.firstIndex(where: { $0.id == habit.id }) else { return }
+        let removed = allHabits.remove(at: index)
 
         do {
             try await repository.deleteHabit(id: habit.id)
         } catch {
             // Tüm listeyi yedekle değiştirmek, beklerken yapılan başka değişiklikleri
             // silerdi; sadece silineni eski yerine geri koyuyoruz.
-            habits.insert(removed, at: min(index, habits.count))
+            allHabits.insert(removed, at: min(index, allHabits.count))
             errorMessage = error.localizedDescription
         }
     }
-}
 
+    // MARK: - Sıralama
+
+    /// Sürüklenen kartı hedef kartın yerine taşır; sadece ekranda. Bırakınca `saveOrder` yazar.
+    func move(_ id: UUID, to target: UUID) {
+        guard id != target,
+              let from = allHabits.firstIndex(where: { $0.id == id }),
+              let to = allHabits.firstIndex(where: { $0.id == target }) else { return }
+        let habit = allHabits.remove(at: from)
+        allHabits.insert(habit, at: to)
+    }
+
+    /// Erişilebilirlik: bir yukarı (-1) ya da aşağı (+1).
+    func move(_ habit: Habit, by offset: Int) async {
+        let list = habits
+        guard let index = list.firstIndex(where: { $0.id == habit.id }),
+              list.indices.contains(index + offset) else { return }
+        move(habit.id, to: list[index + offset].id)
+        await saveOrder()
+    }
+
+    func saveOrder() async {
+        do {
+            try await repository.reorderHabits(habits.map(\.id))
+        } catch {
+            errorMessage = error.localizedDescription
+            await load()
+        }
+    }
+
+    // MARK: - Arşiv
+
+    /// Limitteyse false döner; ekran paywall'u açar.
+    @discardableResult
+    func restore(_ habit: Habit) async -> Bool {
+        guard let index = allHabits.firstIndex(where: { $0.id == habit.id }) else { return true }
+        do {
+            var restored = try await archiveUseCase.restore(allHabits[index], now: now())
+            restored.archivedOn = nil
+            // Repository gibi listenin sonuna.
+            allHabits.remove(at: index)
+            allHabits.append(restored)
+            return true
+        } catch HabitLimitError.limitReached {
+            return false
+        } catch {
+            errorMessage = error.localizedDescription
+            return true
+        }
+    }
+}

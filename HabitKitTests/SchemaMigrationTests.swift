@@ -69,7 +69,29 @@ final class SchemaMigrationTests {
     private func readV2(_ url: URL) throws -> [Habit] {
         let schema = Schema(versionedSchema: HabitSchemaV2.self)
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
-        return try ModelContext(container).fetch(FetchDescriptor<HabitSchemaV2.HabitEntity>(sortBy: [SortDescriptor(\.createdAt)])).map { $0.toDomain() }
+        return try ModelContext(container).fetch(FetchDescriptor<HabitSchemaV2.HabitEntity>(sortBy: [SortDescriptor(\.createdAt)])).map(Self.domain)
+    }
+
+    /// V2/V3 kaydının alanları, güncel eşlemeyle aynı kurallarla.
+    private static func domain(_ entity: HabitSchemaV2.HabitEntity) -> Habit {
+        Habit(id: entity.id, name: entity.name, details: entity.details, icon: entity.icon,
+              color: HabitColor(rawValue: entity.colorRaw) ?? .blue, createdAt: entity.createdAt,
+              completedDays: Set(entity.completionDays.compactMap(CalendarDay.init(string:))),
+              reminder: Reminder(minutesOfDay: entity.reminderMinutes, weekdayMask: entity.reminderWeekdays),
+              goal: HabitGoal(weeklyTarget: entity.weeklyTarget),
+              pauses: zip(entity.pauseStarts, entity.pauseEnds).compactMap { start, end in
+                  CalendarDay(string: start).map { PausePeriod(start: $0, end: CalendarDay(string: end)) }
+              }.sorted { $0.start < $1.start })
+    }
+
+    /// V3 store'u V3 şemasıyla okur (V4 geçişinden önceki ham değerler).
+    private func readV3(_ url: URL) throws -> (habits: [HabitSchemaV2.HabitEntity], kilims: [HabitSchemaV3.KilimWeekEntity], container: ModelContainer) {
+        let schema = Schema(versionedSchema: HabitSchemaV3.self)
+        let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
+        let context = ModelContext(container)
+        return (try context.fetch(FetchDescriptor<HabitSchemaV2.HabitEntity>(sortBy: [SortDescriptor(\.createdAt)])),
+                try context.fetch(FetchDescriptor<HabitSchemaV3.KilimWeekEntity>(sortBy: [SortDescriptor(\.weekStart)])),
+                container)
     }
 
     private func kilimWeeks(_ url: URL) throws -> [KilimWeekEntity] {
@@ -187,7 +209,81 @@ final class SchemaMigrationTests {
         #expect(try await habits(url) == before)
     }
 
-    @Test("Real V1 stores reach V3 in one go", arguments: ["v1-group", "v1-legacy"])
+    @Test("The real V3 store from the simulator moves to V4 with every field and kilim byte for byte")
+    func v3ToV4() async throws {
+        let url = root.appending(path: "v3/HabitKit.store")
+        let v3Copy = root.appending(path: "v3-copy/HabitKit.store")
+        try fixture("v3-group", to: url)
+        try fixture("v3-group", to: v3Copy)
+        let (oldHabits, oldKilims, oldContainer) = try readV3(v3Copy)
+        #expect(oldHabits.count == 5)
+        #expect(oldKilims.count == 12)
+        #expect(oldHabits.contains { !$0.pauseStarts.isEmpty })
+        #expect(oldHabits.contains { $0.reminderMinutes >= 0 })
+        #expect(oldHabits.contains { $0.weeklyTarget < 7 })
+
+        let newHabits = try entities(url)
+        let newKilims = try kilimWeeks(url).sorted { $0.weekStart < $1.weekStart }
+
+        // Ham alanlar birebir.
+        #expect(newHabits.count == oldHabits.count)
+        for (old, new) in zip(oldHabits, newHabits) {
+            #expect(new.id == old.id)
+            #expect(new.name == old.name)
+            #expect(new.details == old.details)
+            #expect(new.icon == old.icon)
+            #expect(new.colorRaw == old.colorRaw)
+            #expect(new.createdAt == old.createdAt)
+            #expect(new.completionDates == old.completionDates)
+            #expect(new.completionDays == old.completionDays)
+            #expect(new.daysMigrated == old.daysMigrated)
+            #expect(new.reminderMinutes == old.reminderMinutes)
+            #expect(new.reminderWeekdays == old.reminderWeekdays)
+            #expect(new.weeklyTarget == old.weeklyTarget)
+            #expect(new.pauseStarts == old.pauseStarts)
+            #expect(new.pauseEnds == old.pauseEnds)
+            #expect(new.sortOrder == 0)
+            #expect(new.archivedDay.isEmpty)
+        }
+        #expect(newKilims.count == oldKilims.count)
+        for (old, new) in zip(oldKilims, newKilims) {
+            #expect(new.weekStart == old.weekStart)
+            #expect(new.patternID == old.patternID)
+            #expect(new.wovenCells == old.wovenCells)
+            #expect(new.savedAt == old.savedAt)
+        }
+
+        // Domain: aynı alışkanlıklar, aynı sıra, aynı seriler; hiçbiri arşivde değil.
+        let before = oldHabits.map(Self.domain)
+        let after = try await habits(url)
+        #expect(after == before)
+        let today = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: 12))!
+        for (old, new) in zip(before, after) {
+            #expect(old.currentStreak(today: today) == new.currentStreak(today: today), "\(new.name)")
+            #expect(old.longestStreak(today: today) == new.longestStreak(today: today), "\(new.name)")
+        }
+        _ = oldContainer
+    }
+
+    @Test("V4 store keeps the order and archive written by the app")
+    func v4OrderAndArchive() async throws {
+        let url = root.appending(path: "v4/HabitKit.store")
+        try fixture("v3-group", to: url)
+        let repository = SwiftDataHabitRepository(container: try HabitStore.makeContainer(at: url))
+        let original = try await repository.fetchHabits()
+        let reversed = original.map(\.id).reversed() as [UUID]
+        try await repository.reorderHabits(reversed)
+        try await repository.setArchived(CalendarDay(year: 2026, month: 12, day: 29), pauses: original[0].pauses, id: original[0].id)
+
+        let reopened = try await habits(url)
+        #expect(reopened.map(\.id) == reversed)
+        #expect(reopened.first { $0.id == original[0].id }?.archivedOn == CalendarDay(year: 2026, month: 12, day: 29))
+        #expect(reopened.filter(\.isArchived).count == 1)
+        // Kilimlere dokunulmadı.
+        #expect(try kilimWeeks(url).count == 12)
+    }
+
+    @Test("Real V1 stores reach the current schema in one go", arguments: ["v1-group", "v1-legacy"])
     func v1ToV3(fixtureName: String) async throws {
         let url = root.appending(path: "\(fixtureName)-v3/HabitKit.store")
         try fixture(fixtureName, to: url)

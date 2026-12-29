@@ -10,6 +10,7 @@ import Foundation
 
 @MainActor
 protocol HabitRepository {
+    /// Arşivdekiler dahil bütün alışkanlıklar, listedeki sırayla.
     func fetchHabits() async throws -> [Habit]
     
     /// Yeni alışkanlığı bütünüyle ekler. Var olanda sadece formda düzenlenen alanları
@@ -24,4 +25,10 @@ protocol HabitRepository {
     /// Sadece duraklatma dönemlerini yazar.
     // NEDEN ayrı? saveHabit duraklatmaları yazmıyor; günler gibi onlar da kendi metoduyla yazılır.
     func setPauses(_ pauses: [PausePeriod], id: UUID) async throws
+
+    /// Verilen sırayı yazar. Listede olmayanlar (arşivdekiler) yerinde kalır.
+    func reorderHabits(_ ids: [UUID]) async throws
+
+    /// Arşiv gününü ve duraklatmaları birlikte yazar. nil arşivden çıkarır; alışkanlık listenin sonuna geçer.
+    func setArchived(_ day: CalendarDay?, pauses: [PausePeriod], id: UUID) async throws
 }

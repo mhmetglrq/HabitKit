@@ -30,7 +30,8 @@ struct AddHabitUseCase {
     func add(_ habit: Habit) async throws {
         // NEDEN sayıyı ekrandan değil repository'den alıyoruz? Ekrandaki liste eski olabilir
         // (ör. başka bir sheet'ten eklenmiş alışkanlık); kural gerçek veriye göre işlemeli.
-        let count = try await repository.fetchHabits().count
+        // Arşivdekiler limite sayılmaz.
+        let count = try await repository.fetchHabits().filter { !$0.isArchived }.count
         guard canAdd(currentCount: count) else { throw HabitLimitError.limitReached }
         try await repository.saveHabit(habit)
     }

@@ -20,9 +20,12 @@ nonisolated struct Habit: Identifiable, Hashable, Sendable {
     var goal: HabitGoal
     /// Duraklatılan dönemler, eskiden yeniye. En fazla biri açık uçlu (hâlâ duraklatılmış).
     var pauses: [PausePeriod]
+    /// Arşivlendiği gün; nil ise listede. Arşivdeki alışkanlık o günden itibaren beklenmez.
+    var archivedOn: CalendarDay?
 
     init(id: UUID = UUID(), name: String, details: String = "", icon: String, color: HabitColor, createdAt: Date = .now,
-         completedDays: Set<CalendarDay> = [], reminder: Reminder? = nil, goal: HabitGoal = .everyDay, pauses: [PausePeriod] = []) {
+         completedDays: Set<CalendarDay> = [], reminder: Reminder? = nil, goal: HabitGoal = .everyDay, pauses: [PausePeriod] = [],
+         archivedOn: CalendarDay? = nil) {
         self.id = id
         self.name = name
         self.details = details
@@ -33,6 +36,7 @@ nonisolated struct Habit: Identifiable, Hashable, Sendable {
         self.reminder = reminder
         self.goal = goal
         self.pauses = pauses
+        self.archivedOn = archivedOn
     }
 
     /// Yerel tarihlerle kolaylık: her tarih cihazın saat dilimindeki gününe çevrilir.
@@ -105,7 +109,34 @@ nonisolated struct Habit: Identifiable, Hashable, Sendable {
     // MARK: - Duraklatma
 
     func isPaused(on day: CalendarDay) -> Bool {
-        pauses.contains { $0.contains(day) }
+        effectivePauses.contains { $0.contains(day) }
+    }
+
+    /// Seri, oran, kilim ve hatırlatıcının saydığı duraklatmalar: kullanıcınınkiler ve arşiv.
+    // NEDEN arşiv duraklatma gibi? Arşivlenen alışkanlık o günden sonra beklenmesin ama önceki
+    // günler (bu haftanın kilimi dahil) hiç değişmesin. Duraklatma kuralları bunu zaten sağlıyor.
+    var effectivePauses: [PausePeriod] {
+        guard let archivedOn else { return pauses }
+        return pauses + [PausePeriod(start: archivedOn, end: nil)]
+    }
+
+    var isArchived: Bool { archivedOn != nil }
+
+    // MARK: - Arşiv
+
+    mutating func archive(on day: CalendarDay) {
+        guard archivedOn == nil else { return }
+        archivedOn = day
+    }
+
+    /// Arşivden çıkarır; arşivde geçen günler duraklatma olarak kalır, geçmiş değişmez.
+    mutating func restore(on day: CalendarDay) {
+        guard let archived = archivedOn else { return }
+        archivedOn = nil
+        // Kullanıcının kendi açık duraklatması zaten o günleri kapsıyor.
+        if openPause == nil && archived < day {
+            pauses.append(PausePeriod(start: archived, end: day))
+        }
     }
 
     func isPaused(on date: Date, calendar: Calendar = .current) -> Bool {

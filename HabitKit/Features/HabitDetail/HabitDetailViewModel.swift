@@ -11,8 +11,9 @@ import Observation
 final class HabitDetailViewModel {
     private(set) var habit: Habit
     private(set) var today: Date = .now
-    /// Alışkanlık silindiğinde (burada ya da başka yerde) ekran kendini kapatır.
+    /// Alışkanlık silindiğinde ya da arşivlendiğinde (burada ya da başka yerde) ekran kendini kapatır.
     private(set) var isDeleted = false
+    private(set) var isArchiving = false
     private(set) var isDeleting = false
     /// Takvimde görüntülenen ayın ilk günü.
     private(set) var displayedMonth: Date
@@ -189,11 +190,27 @@ final class HabitDetailViewModel {
         do {
             // NEDEN tüm liste? Repository'de tekil fetch yok; MVP'de birkaç alışkanlık için
             // ayrı bir metot eklemek gereksiz.
-            if let fresh = try await repository.fetchHabits().first(where: { $0.id == habit.id }) {
+            if let fresh = try await repository.fetchHabits().first(where: { $0.id == habit.id }), !fresh.isArchived {
                 habit = fresh
             } else {
                 isDeleted = true
             }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Today, widget'lar ve hatırlatıcılardan çıkarır; geçmiş kalır. Arşiv ekranından geri alınır.
+    func archive() async {
+        guard !isArchiving else { return }
+        isArchiving = true
+        defer { isArchiving = false }
+
+        var archived = habit
+        archived.archive(on: CalendarDay(.now, timeZone: calendar.timeZone))
+        do {
+            try await repository.setArchived(archived.archivedOn, pauses: archived.pauses, id: habit.id)
+            isDeleted = true
         } catch {
             errorMessage = error.localizedDescription
         }

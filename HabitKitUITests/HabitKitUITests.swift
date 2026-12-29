@@ -153,6 +153,90 @@ final class HabitKitUITests: XCTestCase {
     }
 
     @MainActor
+    private func cardNames(in app: XCUIApplication) -> [String] {
+        let cards = app.descendants(matching: .any).matching(identifier: "HabitCard")
+        return (0..<cards.count).compactMap { cards.element(boundBy: $0).staticTexts.firstMatch.label }
+    }
+
+    @MainActor
+    private func archiveFromDetail(_ name: String, in app: XCUIApplication) {
+        app.staticTexts[name].tap()
+        let archive = app.buttons["Archive habit"]
+        XCTAssertTrue(archive.waitForExistence(timeout: 5))
+        archive.tap()
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testArchiveRestoreAndDeleteFromArchive() throws {
+        let app = launchApp()
+        for name in ["Running", "Reading", "Water"] {
+            addHabit(named: name, in: app)
+        }
+
+        // Detaydan arşivle: listeden çıkar, limite sayılmaz.
+        archiveFromDetail("Running", in: app)
+        XCTAssertTrue(app.buttons["Archived (1)"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Running"].exists)
+        addHabit(named: "Yoga", in: app)
+
+        // Limitteyken geri almak paywall'u açar.
+        app.buttons["Archived (1)"].tap()
+        XCTAssertTrue(app.staticTexts["Running"].waitForExistence(timeout: 3))
+        attachScreenshot("Archive")
+        app.buttons["Restore"].tap()
+        XCTAssertTrue(app.staticTexts["Your three spots are full"].waitForExistence(timeout: 3))
+        app.buttons["Not now"].tap()
+
+        // Kalıcı silme onay ister.
+        app.buttons["Delete Running"].tap()
+        let confirm = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(app.staticTexts["This removes the habit and its entire history. Past kilims stay."].waitForExistence(timeout: 3))
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["Archived habits appear here."].waitForExistence(timeout: 3))
+        app.buttons["Done"].tap()
+        XCTAssertFalse(app.buttons["Archived (1)"].waitForExistence(timeout: 2))
+        XCTAssertEqual(cardNames(in: app), ["Reading", "Water", "Yoga"])
+    }
+
+    @MainActor
+    func testArchivedHabitCanBeRestoredUnderTheLimit() throws {
+        let app = launchApp()
+        addHabit(named: "Running", in: app)
+        addHabit(named: "Reading", in: app)
+        archiveFromDetail("Running", in: app)
+        XCTAssertTrue(app.buttons["Archived (1)"].waitForExistence(timeout: 3))
+        app.buttons["Archived (1)"].tap()
+        app.buttons["Restore"].tap()
+        XCTAssertTrue(app.staticTexts["Archived habits appear here."].waitForExistence(timeout: 3))
+        app.buttons["Done"].tap()
+        // Geri alınan listenin sonuna geçer.
+        XCTAssertTrue(app.staticTexts["Running"].waitForExistence(timeout: 3))
+        XCTAssertEqual(cardNames(in: app), ["Reading", "Running"])
+    }
+
+    @MainActor
+    func testDraggingReordersHabitsAndOrderSurvivesReload() throws {
+        let app = launchApp()
+        for name in ["Running", "Reading", "Water"] {
+            addHabit(named: name, in: app)
+        }
+        let water = app.staticTexts["Water"]
+        let running = app.staticTexts["Running"]
+        XCTAssertEqual(cardNames(in: app), ["Running", "Reading", "Water"])
+        water.press(forDuration: 1.0, thenDragTo: running, withVelocity: .slow, thenHoldForDuration: 1.0)
+
+        let reordered = NSPredicate { _, _ in self.cardNames(in: app) == ["Water", "Running", "Reading"] }
+        wait(for: [XCTNSPredicateExpectation(predicate: reordered, object: nil)], timeout: 5)
+        // Detaya gidip dönmek listeyi repository'den yeniden okur.
+        app.staticTexts["Reading"].tap()
+        XCTAssertTrue(app.staticTexts["Longest streak"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(water.waitForExistence(timeout: 3))
+        XCTAssertEqual(cardNames(in: app), ["Water", "Running", "Reading"])
+    }
+
+    @MainActor
     func testDetailOpensFromCardGridAndDeletesWithConfirmation() throws {
         let app = launchApp()
         addHabit(named: "Running", in: app)
