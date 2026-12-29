@@ -105,7 +105,8 @@ struct OnboardingView: View {
              message: viewModel.selectionLimit < HabitPreset.all.count
                 ? "Choose up to \(viewModel.selectionLimit). You can change them any time."
                 : "You can change them any time.") {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            // NEDEN tek sütun? İki sütunda "Meditate" gibi adlar kelimenin ortasından bölünüyordu.
+            VStack(spacing: 10) {
                 ForEach(HabitPreset.all) { preset in
                     presetButton(preset)
                 }
@@ -127,8 +128,9 @@ struct OnboardingView: View {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
             }
             .foregroundStyle(preset.color.ink)
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 56)
             .background(preset.color.field.opacity(selected ? 1 : 0.45), in: .rect(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
