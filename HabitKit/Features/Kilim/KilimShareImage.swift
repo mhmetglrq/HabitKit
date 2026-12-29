@@ -33,6 +33,15 @@ struct KilimShareImage: Transferable {
         return renderer.uiImage
     }
 
+    /// Paylaşım penceresindeki küçük önizleme: aynı görsel, düşük çözünürlükte.
+    @MainActor
+    func preview() -> Image? {
+        let renderer = ImageRenderer(content: KilimStoryView(week: week)
+            .frame(width: Self.pixelSize.width / Self.scale, height: Self.pixelSize.height / Self.scale))
+        renderer.scale = 1
+        return renderer.uiImage.map { Image(uiImage: $0) }
+    }
+
     @MainActor
     func pngData() -> Data? {
         render()?.pngData()

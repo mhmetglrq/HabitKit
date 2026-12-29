@@ -16,18 +16,23 @@ struct ArchivedHabitsView: View {
             if viewModel.archivedHabits.isEmpty {
                 Text("Archived habits appear here.")
                     .foregroundStyle(Color.secondaryText)
+                    .listRowBackground(Color.surface)
             } else {
                 Section {
                     ForEach(viewModel.archivedHabits) { habit in
                         row(habit)
+                            .listRowBackground(Color.surface)
                     }
                 } footer: {
                     Text("Archived habits keep their history and past kilims. They don't count toward the free plan.")
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.appBackground.ignoresSafeArea())
+        .tint(.primary)
         .navigationTitle("Archive")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .confirmationDialog(
             "Delete \u{201C}\(deleting?.name ?? "")\u{201D}?",
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),

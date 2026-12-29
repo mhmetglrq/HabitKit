@@ -229,9 +229,15 @@ struct HabitListView: View {
     private var headerButtons: some View {
         HStack(spacing: 10) {
             Button { isShowingSettings = true } label: {
-                Image(systemName: "gearshape")
+                Image(systemName: "gearshape.fill")
             }
             .buttonStyle(SquareIconButtonStyle(background: .surface, foreground: .primary))
+            // Açık zeminde beyaz kutu kayboluyordu; ince kenar ayırıyor.
+            .overlay {
+                RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+                    .strokeBorder(Color.secondaryText.opacity(0.35), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
             .accessibilityLabel("Settings")
             if factory.isSuggestionsAvailable {
                 Button { isShowingSuggestions = true } label: {

@@ -32,6 +32,7 @@ struct SettingsView: View {
                         LabeledContent("Archive", value: "\(habits.archivedHabits.count)")
                     }
                 }
+                .listRowBackground(Color.surface)
 
                 Section {
                     Button("Export Backup", systemImage: "square.and.arrow.up") {
@@ -48,6 +49,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("A JSON file with your habits, their days and your kilims. With iCloud Drive on, Kilim saves one every day and keeps the last 7.")
                 }
+                .listRowBackground(Color.surface)
 
                 Section("Notifications") {
                     LabeledContent("Reminders", value: notificationText)
@@ -55,6 +57,7 @@ struct SettingsView: View {
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                     }
                 }
+                .listRowBackground(Color.surface)
 
                 Section("Privacy") {
                     Text("Your habits stay on this device and in your own iCloud Drive backups. There's no account and no tracking. AI suggestions send only the goal you type.")
@@ -63,13 +66,19 @@ struct SettingsView: View {
                         Link("Privacy Policy", destination: url)
                     }
                 }
+                .listRowBackground(Color.surface)
 
                 Section {
                     LabeledContent("Version", value: viewModel.version)
                 }
+                .listRowBackground(Color.surface)
             }
+            // Uygulamanın zemin ve kart renkleri; butonlar mavi değil metin renginde.
+            .scrollContentBackground(.hidden)
+            .background(Color.appBackground.ignoresSafeArea())
+            .tint(.primary)
             .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

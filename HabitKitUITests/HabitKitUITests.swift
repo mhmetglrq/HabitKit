@@ -275,11 +275,15 @@ final class HabitKitUITests: XCTestCase {
         XCTAssertTrue(iCloud.exists)
         XCTAssertTrue("\(iCloud.label) \(iCloud.value ?? "")".contains("Off"), iCloud.debugDescription)
         XCTAssertTrue(app.staticTexts["Reminders"].exists || app.otherElements["Reminders"].exists)
-        XCTAssertTrue(app.staticTexts["Version"].exists || app.otherElements["Version"].exists)
         attachScreenshot("Settings")
+        // Büyük başlıkta sürüm satırı ilk ekranın altında kalıyor.
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Version"].exists || app.otherElements["Version"].exists)
+        app.swipeDown()
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Archive'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Archived habits appear here."].waitForExistence(timeout: 3))
+        attachScreenshot("Archive")
     }
 
     @MainActor

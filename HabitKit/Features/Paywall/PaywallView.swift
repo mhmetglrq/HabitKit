@@ -10,6 +10,7 @@ import SwiftUI
 struct PaywallView: View {
     let habitLimit: Int
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     // Preview'larda yok.
     @Environment(StoreKitProStore.self) private var store: StoreKitProStore?
     @State private var selectedID = StoreKitProStore.yearlyID
@@ -18,35 +19,17 @@ struct PaywallView: View {
     @State private var message: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 40) {
-                // Küçük: seçenekler altta yer kaplıyor, başlık kaydırmadan görünsün.
-                DecorativeGrid()
-                    .frame(maxWidth: 200, alignment: .leading)
-                    .padding(.top, 24)
-
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Your \(spelledLimit) spots are full")
-                        .displayFont(.largeTitle)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                    // Sadece gerçekten Pro'ya özel olanı vaat ediyoruz; widget ve AI önerileri
-                    // ücretsiz planda da var.
-                    Text("The free plan tracks \(spelledLimit) habits. Pro removes the limit, so every new one gets its own color and grid.")
-                        .font(.title3)
-                        .foregroundStyle(.white.opacity(0.8))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("If Pro ends, nothing is deleted. You just can't add more than \(spelledLimit).")
-                        .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.6))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        // NEDEN iki düzen? Normal yazı boyutlarında kaydırma yok: ızgara kalan yüksekliğe göre
+        // küçülür; başlık, açıklama, planlar ve Continue en küçük iPhone'da da tek bakışta görünür.
+        // Çok büyük yazıda metin sığmaz; o zaman içerik kayar.
+        Group {
+            if dynamicTypeSize > .xLarge {
+                ScrollView { pitch(fillsSpace: false) }
+                    .scrollBounceBehavior(.basedOnSize)
+            } else {
+                pitch(fillsSpace: true)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollBounceBehavior(.basedOnSize)
         // Butonlar her yazı boyutunda ekranın altında kalsın; içerik onların üstünde kaysın.
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
@@ -88,6 +71,36 @@ struct PaywallView: View {
         }
     }
 
+    private func pitch(fillsSpace: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            DecorativeGrid()
+                .frame(maxWidth: 220, maxHeight: fillsSpace ? .infinity : 160, alignment: .bottomLeading)
+                .frame(minHeight: fillsSpace ? 0 : nil)
+                .layoutPriority(-1)
+                .padding(.top, 16)
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Your \(spelledLimit) spots are full")
+                    .displayFont(.largeTitle)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                // Sadece gerçekten Pro'ya özel olanı vaat ediyoruz; widget ve AI önerileri
+                // ücretsiz planda da var.
+                Text("The free plan tracks \(spelledLimit) habits. Pro removes the limit, so every new one gets its own color and grid.")
+                    .font(.body)
+                    .foregroundStyle(.white.opacity(0.8))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("If Pro ends, nothing is deleted. You just can't add more than \(spelledLimit).")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.6))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, maxHeight: fillsSpace ? .infinity : nil, alignment: .bottomLeading)
+    }
+
     // MARK: - Ürünler
 
     private var selectedProduct: Product? {
@@ -112,7 +125,7 @@ struct PaywallView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("paywall-unavailable")
         case .loaded:
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 ForEach(store?.products ?? [], id: \.id) { product in
                     option(product)
                 }
@@ -127,20 +140,21 @@ struct PaywallView: View {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(selected ? HabitColor.green.field : .white.opacity(0.5))
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(product.displayName)
                         .font(.headline)
                     Text(product.description)
-                        .font(.subheadline)
+                        .font(.footnote)
                         .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(2)
                 }
                 Spacer(minLength: 8)
                 Text(priceText(product))
                     .font(.headline)
                     .multilineTextAlignment(.trailing)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
             .background(Color.white.opacity(selected ? 0.14 : 0.06), in: .rect(cornerRadius: 18, style: .continuous))
             .overlay {
@@ -252,15 +266,26 @@ private struct DecorativeGrid: View {
         }
     }
 
+    // NEDEN oranlar? Kareler verilen alana göre küçülsün; küçük ekranda ızgara başlığa ve
+    // planlara yer bırakır. Boşluk ve köşe karenin boyuna oranlı, küçülünce kare gibi kalsın.
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
-            // NEDEN offset? Aynı satır deseni iki kez geçiyor; satırın kendisi kimlik olamaz.
-            ForEach(Array(Self.pattern.joined().enumerated()), id: \.offset) { _, code in
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(color(for: code))
-                    .aspectRatio(1, contentMode: .fit)
+        let rows = Self.pattern.map { Array($0) }
+        GeometryReader { proxy in
+            let cell = proxy.size.width / (7 + 6 * 0.25)
+            let gap = cell * 0.25
+            VStack(spacing: gap) {
+                ForEach(rows.indices, id: \.self) { row in
+                    HStack(spacing: gap) {
+                        ForEach(rows[row].indices, id: \.self) { column in
+                            RoundedRectangle(cornerRadius: cell * 0.28, style: .continuous)
+                                .fill(color(for: rows[row][column]))
+                                .frame(width: cell, height: cell)
+                        }
+                    }
+                }
             }
         }
+        .aspectRatio((7 + 6 * 0.25) / (6 + 5 * 0.25), contentMode: .fit)
         .accessibilityHidden(true)
     }
 }

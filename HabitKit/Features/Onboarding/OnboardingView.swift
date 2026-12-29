@@ -120,10 +120,12 @@ struct OnboardingView: View {
             HStack(spacing: 10) {
                 HabitIcon(name: preset.icon)
                     .font(.title3)
+                // Tek satır; sığmazsa kelimeyi bölmek yerine yazı küçülür.
                 Text(preset.name)
                     .font(.headline)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .allowsTightening(true)
                 Spacer(minLength: 0)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
             }
