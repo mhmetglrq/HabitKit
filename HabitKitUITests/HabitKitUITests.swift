@@ -119,6 +119,14 @@ final class HabitKitUITests: XCTestCase {
         let label = weeks.firstMatch.label
         XCTAssertTrue(label.hasPrefix("Star, "), label)
         XCTAssertTrue(label.contains("21") && label.contains("27"), label)
+
+        // Biten kilim hikâye görseli olarak paylaşılır.
+        app.buttons["Share Star kilim"].firstMatch.tap()
+        let shareSheet = app.otherElements["ActivityListView"]
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: 10))
+        attachScreenshot("Kilim share sheet")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Your kilims"].waitForExistence(timeout: 5))
         app.buttons["Close"].tap()
         XCTAssertTrue(kilim.waitForExistence(timeout: 5))
     }
