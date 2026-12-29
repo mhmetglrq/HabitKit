@@ -20,9 +20,52 @@ nonisolated struct KilimPattern: Equatable, Identifiable, Sendable {
     let name: String
     /// `cells[row][column]`; satır 0 en alttaki satır, yani haftanın ilk günü.
     let cells: [[HabitColor]]
+    private let tierByColor: [HabitColor: Int]
+
+    init(id: String, name: String, cells: [[HabitColor]]) {
+        self.id = id
+        self.name = name
+        self.cells = cells
+        self.tierByColor = Self.tiers(for: cells)
+    }
 
     func color(row: Int, column: Int) -> HabitColor {
         cells[row][column]
+    }
+
+    /// Tinted ve clear widget'ta dokunmuş karenin opaklığı. Renk olmadığı için desen opaklık
+    /// kademeleriyle okunur: en sık renk (zemin) en sönük, ana motif en parlak.
+    static let accentedTiers: [Double] = [0.58, 0.78, 1.0]
+
+    /// `accentedTier(row:column:)`'ın döndürdüğü kademe, `accentedTiers` içindeki sıra.
+    func accentedTier(row: Int, column: Int) -> Int {
+        tierByColor[cells[row][column]] ?? 0
+    }
+
+    func accentedOpacity(row: Int, column: Int) -> Double {
+        Self.accentedTiers[accentedTier(row: row, column: column)]
+    }
+
+    /// Renkler sıklığa göre sıralanır (eşitlikte desende ilk görünen önce) ve kademeler
+    /// 0, 2, 1, 2 diye dağıtılır: zemin en sönük, ana motif (en sık ikinci renk) en parlak.
+    // NEDEN ana motif 1.0? Star'da yıldız, Hourglass'ta kum saati ikinci renk; zeminle aralarında
+    // en büyük fark olsun. Dört renkli desenlerde (Eye, Steps) renkler iç içe halkalar; dördüncü
+    // renk üçüncünün içinde durur, ona 2 vermek komşu iki halkanın aynı kademeye düşmesini önler.
+    private static func tiers(for cells: [[HabitColor]]) -> [HabitColor: Int] {
+        let flat = cells.reversed().flatMap { $0 }
+        var counts: [HabitColor: Int] = [:]
+        var firstSeen: [HabitColor: Int] = [:]
+        for (index, color) in flat.enumerated() {
+            counts[color, default: 0] += 1
+            if firstSeen[color] == nil { firstSeen[color] = index }
+        }
+        let ordered = counts.keys.sorted {
+            counts[$0]! != counts[$1]! ? counts[$0]! > counts[$1]! : firstSeen[$0]! < firstSeen[$1]!
+        }
+        let cycle = [0, 2, 1, 2]
+        var result: [HabitColor: Int] = [:]
+        for (rank, color) in ordered.enumerated() { result[color] = cycle[rank % cycle.count] }
+        return result
     }
 }
 

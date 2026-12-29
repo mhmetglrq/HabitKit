@@ -17,7 +17,10 @@ struct KilimGrid: View {
     var celebration: KilimCelebration?
     /// Widget'ın tinted ve clear görünümü: renk yok, dokunmuş/dokunmamış ayrımı opaklıkla.
     var isAccented = false
-    var accentedUnwovenOpacity: Double = 0.25
+    var accentedUnwovenOpacity: Double = 0.2
+    /// Verilen alanın tamamını kaplar: kareler eninden çok boyuna uzar. Büyük widget'ta kilimin
+    /// altında boşluk kalmasın diye. Kapalıyken kareler kare kalır ve kilim alana sığdırılır.
+    var fillsFrame = false
 
     private let columns = KilimPattern.columns
     private let rows = KilimPattern.rows
@@ -26,9 +29,24 @@ struct KilimGrid: View {
     static let cornerRatio: CGFloat = 0.25
 
     var body: some View {
+        if fillsFrame {
+            grid
+        } else {
+            grid.aspectRatio(
+                (CGFloat(columns) + CGFloat(columns - 1) * gapRatio) / (CGFloat(rows) + CGFloat(rows - 1) * gapRatio),
+                contentMode: .fit
+            )
+        }
+    }
+
+    private var grid: some View {
         GeometryReader { proxy in
             let cell = proxy.size.width / (CGFloat(columns) + CGFloat(columns - 1) * gapRatio)
             let gap = cell * gapRatio
+            // Boşluk enine göre sabit; kalan yükseklik satırlara bölünür.
+            let cellHeight = fillsFrame
+                ? max(cell, (proxy.size.height - gap * CGFloat(rows - 1)) / CGFloat(rows))
+                : cell
             VStack(spacing: gap) {
                 ForEach((0..<rows).reversed(), id: \.self) { row in
                     HStack(spacing: gap) {
@@ -37,6 +55,7 @@ struct KilimGrid: View {
                                 color: week.pattern.color(row: row, column: column).field,
                                 isWoven: week.isWoven(row: row, column: column),
                                 size: cell,
+                                accentedOpacity: week.pattern.accentedOpacity(row: row, column: column),
                                 weaveRank: KilimPattern.weaveRank[column],
                                 unwovenOpacity: isAccented ? accentedUnwovenOpacity : unwovenOpacity,
                                 isAccented: isAccented,
@@ -44,16 +63,12 @@ struct KilimGrid: View {
                                 celebrates: celebrates(row: row),
                                 waveDelay: waveDelay(row: row, column: column)
                             )
-                            .frame(width: cell, height: cell)
+                            .frame(width: cell, height: cellHeight)
                         }
                     }
                 }
             }
         }
-        .aspectRatio(
-            (CGFloat(columns) + CGFloat(columns - 1) * gapRatio) / (CGFloat(rows) + CGFloat(rows - 1) * gapRatio),
-            contentMode: .fit
-        )
         .accessibilityHidden(true)
     }
 
@@ -73,6 +88,7 @@ private struct KilimCell: View {
     let color: Color
     let isWoven: Bool
     let size: CGFloat
+    let accentedOpacity: Double
     let weaveRank: Int
     let unwovenOpacity: Double
     let isAccented: Bool
@@ -87,7 +103,10 @@ private struct KilimCell: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * KilimGrid.cornerRatio, style: .continuous)
         shape
-            .fill((isAccented ? Color.white : color).opacity(isWoven ? 1 : unwovenOpacity))
+            // Tinted/clear'da desen, dokunmuş karelerin kademeli opaklığıyla okunur.
+            .fill(isAccented
+                  ? Color.white.opacity(isWoven ? accentedOpacity : unwovenOpacity)
+                  : color.opacity(isWoven ? 1 : unwovenOpacity))
             .widgetAccentable(isAccented && isWoven)
             .overlay { shape.fill(.white.opacity(glow)) }
             // NEDEN kare başına animasyon? Hızlı arka arkaya işaretlemede her kare kendi son durumuna

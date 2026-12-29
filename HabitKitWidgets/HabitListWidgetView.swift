@@ -129,8 +129,10 @@ private struct LargeView: View {
                 // 7 günlük sütunların yerine bu haftanın kilimi; uygulamadaki çizimin aynısı.
                 Link(destination: DeepLink.home.url) {
                     HStack(alignment: .top, spacing: 14) {
+                        // Kilim kalan yüksekliğin tamamını alır; kareler boyuna uzar, altında boşluk kalmaz.
                         KilimGrid(week: kilim, unwovenOpacity: 0.2, isAccented: isAccented,
-                                  accentedUnwovenOpacity: accentedEmptyOpacity)
+                                  accentedUnwovenOpacity: 0.2, fillsFrame: true)
+                            .frame(maxHeight: .infinity)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(entry.completedToday) of \(entry.expectedToday)")
                                 .font(.system(size: 26, weight: .heavy).width(.expanded))

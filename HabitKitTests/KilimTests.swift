@@ -112,6 +112,43 @@ struct KilimRuleTests {
         #expect(KilimPattern.pattern(id: "unknown").id == "eye")
     }
 
+    @Test("In tinted widgets each pattern uses three opacity tiers, the background is the dimmest, the main motif the brightest, and neighbours of different colors never share a tier")
+    func accentedTiers() {
+        #expect(KilimPattern.accentedTiers == [0.58, 0.78, 1.0])
+        for pattern in KilimPattern.all {
+            let rows = KilimPattern.rows, columns = KilimPattern.columns
+            var used = Set<Int>()
+            for row in 0..<rows {
+                for column in 0..<columns {
+                    let tier = pattern.accentedTier(row: row, column: column)
+                    used.insert(tier)
+                    for (r, c) in [(row + 1, column), (row, column + 1)] where r < rows && c < columns {
+                        if pattern.color(row: r, column: c) != pattern.color(row: row, column: column) {
+                            #expect(pattern.accentedTier(row: r, column: c) != tier,
+                                    "\(pattern.id) row \(row) column \(column)")
+                        }
+                    }
+                }
+            }
+            #expect(used == Set([0, 1, 2]), "\(pattern.id)")
+            // Köşe her desende zemin değil (Hourglass), ama en sık renk hep en sönük kademe.
+            let counts = Dictionary(grouping: pattern.cells.flatMap { $0 }, by: { $0 }).mapValues(\.count)
+            let background = counts.max { $0.value < $1.value }!.key
+            for row in 0..<rows {
+                for column in 0..<columns where pattern.color(row: row, column: column) == background {
+                    #expect(pattern.accentedOpacity(row: row, column: column) == 0.58)
+                }
+            }
+        }
+        // Ana motif en parlak: Star'da yıldız (yeşil), Hourglass'ta kum saati (turuncu).
+        #expect(KilimPattern.pattern(id: "star").accentedOpacity(row: 3, column: 0) == 1.0)
+        #expect(KilimPattern.pattern(id: "hourglass").accentedOpacity(row: 0, column: 4) == 1.0)
+        // Eye: yeşil zemin, turuncu halka, mor halka, sarı merkez.
+        let eye = KilimPattern.pattern(id: "eye")
+        let eyeTiers: [Int] = (0..<4).map { eye.accentedTier(row: $0, column: 4) }
+        #expect(eyeTiers == [0, 2, 1, 2])
+    }
+
     @Test("Patterns rotate weekly in order, and the week's pattern doesn't depend on Sunday or Monday start")
     func rotation() {
         let ids = (0..<8).map { KilimPattern.pattern(forWeekStarting: weekStart.adding(days: 7 * $0)).id }
