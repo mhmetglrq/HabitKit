@@ -25,12 +25,15 @@ final class ViewModelFactory {
     @ObservationIgnored private let notificationPermission: NotificationPermission
     @ObservationIgnored private let kilimArchive: KilimArchive?
     @ObservationIgnored private let settings: SettingsDependencies?
+    @ObservationIgnored private let onboarding: OnboardingStore?
     @ObservationIgnored private let now: () -> Date
 
     init(repository: HabitRepository, entitlements: EntitlementService,
          suggestionService: HabitSuggestionService?, notificationPermission: NotificationPermission,
-         kilimArchive: KilimArchive? = nil, settings: SettingsDependencies? = nil, now: @escaping () -> Date = { .now }) {
+         kilimArchive: KilimArchive? = nil, settings: SettingsDependencies? = nil, onboarding: OnboardingStore? = nil,
+         now: @escaping () -> Date = { .now }) {
         self.repository = repository
+        self.onboarding = onboarding
         self.settings = settings
         self.kilimArchive = kilimArchive
         self.now = now
@@ -46,7 +49,7 @@ final class ViewModelFactory {
 
     func makeHabitListViewModel() -> HabitListViewModel {
         HabitListViewModel(repository: repository, addHabitUseCase: addHabitUseCase,
-                           kilimArchive: kilimArchive, now: now)
+                           kilimArchive: kilimArchive, onboarding: onboarding, now: now)
     }
 
     func makeFormViewModel(mode: HabitFormViewModel.Mode, existingColors: [HabitColor] = []) -> HabitFormViewModel {
@@ -56,6 +59,10 @@ final class ViewModelFactory {
 
     func makeDetailViewModel(habit: Habit) -> HabitDetailViewModel {
         HabitDetailViewModel(habit: habit, repository: repository, permission: notificationPermission)
+    }
+
+    func makeOnboardingViewModel() -> OnboardingViewModel {
+        OnboardingViewModel(store: onboarding ?? InMemoryOnboardingStore(isCompleted: false), addHabitUseCase: addHabitUseCase)
     }
 
     func makeSettingsViewModel() -> SettingsViewModel {

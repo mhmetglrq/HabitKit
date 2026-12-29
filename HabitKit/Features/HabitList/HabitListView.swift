@@ -79,6 +79,9 @@ struct HabitListView: View {
                     }
             }
         }
+        .fullScreenCover(isPresented: $viewModel.showsOnboarding, onDismiss: reload) {
+            OnboardingView(viewModel: factory.makeOnboardingViewModel())
+        }
         .sheet(isPresented: $isShowingSettings, onDismiss: reload) {
             SettingsView(viewModel: factory.makeSettingsViewModel(), habits: viewModel)
         }

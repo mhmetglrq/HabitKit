@@ -38,12 +38,17 @@ final class HabitListViewModel {
     private let repository: HabitRepository
     private let addHabitUseCase: AddHabitUseCase
     private let kilimArchive: KilimArchive?
+    private let onboarding: OnboardingStore?
     private let archiveUseCase: ArchiveHabitUseCase
     private let calendar: Calendar
     private let now: () -> Date
 
+    /// İlk açılış ekranı gösterilsin mi; ilk yüklemeden sonra belli olur.
+    var showsOnboarding = false
+
     init(repository: HabitRepository, addHabitUseCase: AddHabitUseCase, kilimArchive: KilimArchive? = nil,
-         calendar: Calendar = .current, now: @escaping () -> Date = { .now }) {
+         onboarding: OnboardingStore? = nil, calendar: Calendar = .current, now: @escaping () -> Date = { .now }) {
+        self.onboarding = onboarding
         self.repository = repository
         self.addHabitUseCase = addHabitUseCase
         self.kilimArchive = kilimArchive
@@ -101,6 +106,7 @@ final class HabitListViewModel {
             hasLoaded = true
             loadError = nil
             await refreshKilims()
+            checkOnboarding()
         } catch {
             if hasLoaded {
                 errorMessage = error.localizedDescription
@@ -148,6 +154,17 @@ final class HabitListViewModel {
         }
         weaveFeedback += 1
         celebration = KilimCelebration(kind: after.isComplete ? .week : .row, row: row)
+    }
+
+    // NEDEN veriye bakılıyor? Bu sürümden önce kullanan biri için işaret yok; alışkanlığı ya da
+    // saklanmış kilimi varsa mevcut kullanıcıdır, ilk açılış hiç gösterilmez ve işaretlenir.
+    private func checkOnboarding() {
+        guard let onboarding, !onboarding.isCompleted else { return }
+        if allHabits.isEmpty && pastKilims.isEmpty {
+            showsOnboarding = true
+        } else {
+            onboarding.isCompleted = true
+        }
     }
 
     private func refreshKilims() async {

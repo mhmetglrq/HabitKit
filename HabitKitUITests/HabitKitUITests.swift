@@ -262,6 +262,30 @@ final class HabitKitUITests: XCTestCase {
     }
 
     @MainActor
+    func testOnboardingPicksPresetsAndAddsThem() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-onboarding"])
+        XCTAssertTrue(app.staticTexts["Weave your week"].waitForExistence(timeout: 5))
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["One row a day"].waitForExistence(timeout: 3))
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["Pick a few to start"].waitForExistence(timeout: 3))
+        app.buttons["Read"].tap()
+        app.buttons["Walk"].tap()
+        attachScreenshot("Onboarding presets")
+        app.buttons["Add 2 Habits"].tap()
+        XCTAssertTrue(app.staticTexts["Read"].waitForExistence(timeout: 5))
+        XCTAssertEqual(cardNames(in: app), ["Read", "Walk"])
+    }
+
+    @MainActor
+    func testOnboardingCanBeSkipped() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-onboarding"])
+        XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 5))
+        app.buttons["Skip"].tap()
+        XCTAssertTrue(app.staticTexts["No habits yet"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testDetailOpensFromCardGridAndDeletesWithConfirmation() throws {
         let app = launchApp()
         addHabit(named: "Running", in: app)

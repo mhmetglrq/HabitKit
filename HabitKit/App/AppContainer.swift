@@ -94,6 +94,7 @@ final class AppContainer {
             notificationPermission: notifications ?? Self.makeFixedPermission(),
             kilimArchive: kilimArchive,
             settings: settings,
+            onboarding: Self.makeOnboardingStore(inMemory: inMemory),
             now: now
         )
     }
@@ -138,6 +139,14 @@ final class AppContainer {
         } catch {
             await reminderSync.sync()
         }
+    }
+
+    // NEDEN bellek içinde kapalı? UI testleri ve preview'lar boş store'la açılıyor; ilk açılış
+    // ekranı onları örtmesin. "-ui-testing-onboarding" ile gösterilir.
+    private static func makeOnboardingStore(inMemory: Bool) -> OnboardingStore {
+        guard inMemory else { return UserDefaultsOnboardingStore() }
+        let show = ProcessInfo.processInfo.arguments.contains("-ui-testing-onboarding")
+        return InMemoryOnboardingStore(isCompleted: !show)
     }
 
     private static func makeFixedPermission() -> NotificationPermission {
