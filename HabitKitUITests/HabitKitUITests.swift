@@ -237,6 +237,23 @@ final class HabitKitUITests: XCTestCase {
     }
 
     @MainActor
+    func testSettingsShowsArchiveBackupNotificationsPrivacyAndVersion() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-sample-data", "3"])
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Export Backup"].exists)
+        XCTAssertTrue(app.buttons["Import Backup"].exists)
+        // Testlerde iCloud yok: otomatik yedek kapalı görünür, uygulama çalışır.
+        XCTAssertTrue(app.staticTexts["Off"].exists)
+        XCTAssertTrue(app.staticTexts["Reminders"].exists)
+        XCTAssertTrue(app.staticTexts["Version"].exists)
+        attachScreenshot("Settings")
+
+        app.buttons["Archive"].tap()
+        XCTAssertTrue(app.staticTexts["Archived habits appear here."].waitForExistence(timeout: 3))
+    }
+
+    @MainActor
     func testDetailOpensFromCardGridAndDeletesWithConfirmation() throws {
         let app = launchApp()
         addHabit(named: "Running", in: app)

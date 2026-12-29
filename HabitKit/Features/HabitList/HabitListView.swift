@@ -13,6 +13,7 @@ struct HabitListView: View {
     @State private var isShowingSuggestions = false
     @State private var isShowingKilims = false
     @State private var isShowingArchive = false
+    @State private var isShowingSettings = false
     /// Sürüklenen kart.
     @State private var dragging: UUID?
     @State private var path: [Habit] = []
@@ -69,7 +70,17 @@ struct HabitListView: View {
             )
         }
         .sheet(isPresented: $isShowingArchive, onDismiss: reload) {
-            ArchivedHabitsView(viewModel: viewModel)
+            NavigationStack {
+                ArchivedHabitsView(viewModel: viewModel)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { isShowingArchive = false }
+                        }
+                    }
+            }
+        }
+        .sheet(isPresented: $isShowingSettings, onDismiss: reload) {
+            SettingsView(viewModel: factory.makeSettingsViewModel(), habits: viewModel)
         }
         .task { await viewModel.load() }
         // Widget'lardan gelen adresler: detay, ana ekran ya da form.
@@ -214,6 +225,11 @@ struct HabitListView: View {
 
     private var headerButtons: some View {
         HStack(spacing: 10) {
+            Button { isShowingSettings = true } label: {
+                Image(systemName: "gearshape")
+            }
+            .buttonStyle(SquareIconButtonStyle(background: .surface, foreground: .primary))
+            .accessibilityLabel("Settings")
             if factory.isSuggestionsAvailable {
                 Button { isShowingSuggestions = true } label: {
                     Image(systemName: "sparkles")
@@ -271,6 +287,8 @@ struct HabitListView: View {
         isShowingPaywall = false
         isShowingSuggestions = false
         isShowingKilims = false
+        isShowingArchive = false
+        isShowingSettings = false
 
         switch link {
         case .home:

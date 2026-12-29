@@ -5,51 +5,43 @@
 
 import SwiftUI
 
-/// Arşivdeki alışkanlıklar: geri alma ve kalıcı silme.
+/// Arşivdeki alışkanlıklar: geri alma ve kalıcı silme. Today'den sheet, Ayarlar'dan push.
 struct ArchivedHabitsView: View {
     let viewModel: HabitListViewModel
     @State private var deleting: Habit?
     @State private var isShowingPaywall = false
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            List {
-                if viewModel.archivedHabits.isEmpty {
-                    Text("Archived habits appear here.")
-                        .foregroundStyle(Color.secondaryText)
-                } else {
-                    Section {
-                        ForEach(viewModel.archivedHabits) { habit in
-                            row(habit)
-                        }
-                    } footer: {
-                        Text("Archived habits keep their history and past kilims. They don't count toward the free plan.")
+        List {
+            if viewModel.archivedHabits.isEmpty {
+                Text("Archived habits appear here.")
+                    .foregroundStyle(Color.secondaryText)
+            } else {
+                Section {
+                    ForEach(viewModel.archivedHabits) { habit in
+                        row(habit)
                     }
+                } footer: {
+                    Text("Archived habits keep their history and past kilims. They don't count toward the free plan.")
                 }
             }
-            .navigationTitle("Archive")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
+        }
+        .navigationTitle("Archive")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(
+            "Delete \u{201C}\(deleting?.name ?? "")\u{201D}?",
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible,
+            presenting: deleting
+        ) { habit in
+            Button("Delete", role: .destructive) {
+                Task { await viewModel.delete(habit) }
             }
-            .confirmationDialog(
-                "Delete \u{201C}\(deleting?.name ?? "")\u{201D}?",
-                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                titleVisibility: .visible,
-                presenting: deleting
-            ) { habit in
-                Button("Delete", role: .destructive) {
-                    Task { await viewModel.delete(habit) }
-                }
-            } message: { _ in
-                Text("This removes the habit and its entire history. Past kilims stay.")
-            }
-            .fullScreenCover(isPresented: $isShowingPaywall) {
-                PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
-            }
+        } message: { _ in
+            Text("This removes the habit and its entire history. Past kilims stay.")
+        }
+        .fullScreenCover(isPresented: $isShowingPaywall) {
+            PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
         }
     }
 

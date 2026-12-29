@@ -18,6 +18,7 @@ final class AppContainer {
     let viewModelFactory: ViewModelFactory
     let reminderSync: SyncRemindersUseCase
     let deepLinks = DeepLinkInbox()
+    let autoBackup: AutoBackup
     private let isInMemory: Bool
 
     init(inMemory: Bool = false, locations: StoreLocations = .live) {
@@ -67,12 +68,32 @@ final class AppContainer {
         )
         entitlementService = LocalEntitlementService()
         suggestionService = Self.makeSuggestionService()
+        let backupStore = SwiftDataBackupStore(container: modelContainer)
+        // Bellek içi store'da (testler) iCloud'a yazılmaz.
+        let folder: @Sendable () -> URL?
+        if inMemory {
+            folder = { nil }
+        } else {
+            folder = { AutoBackup.iCloudFolder() }
+        }
+        let backup = AutoBackup(store: backupStore, folder: folder, now: now)
+        autoBackup = backup
+        let settings = SettingsDependencies(
+            store: backupStore,
+            autoBackup: backup,
+            // İçe aktarma repository'den geçmiyor: widget'lar ve hatırlatıcılar burada güncellenir.
+            onImported: inMemory ? {} : {
+                WidgetCenter.shared.reloadAllTimelines()
+                Task { await sync.sync() }
+            }
+        )
         viewModelFactory = ViewModelFactory(
             repository: habitRepository,
             entitlements: entitlementService,
             suggestionService: suggestionService,
             notificationPermission: notifications ?? Self.makeFixedPermission(),
             kilimArchive: kilimArchive,
+            settings: settings,
             now: now
         )
     }
@@ -97,12 +118,14 @@ final class AppContainer {
         guard !isInMemory else { return }
         await reminderSync.sync()
         BackgroundRefresh.schedule()
+        await autoBackup.runIfNeeded()
     }
 
     func backgroundRefresh() async {
         guard !isInMemory else { return }
         await reminderSync.sync()
         BackgroundRefresh.schedule()
+        await autoBackup.runIfNeeded()
     }
 
     /// Bildirimdeki "Mark done". Yazma decorator'dan geçtiği için widget'lar ve hatırlatıcılar güncellenir.

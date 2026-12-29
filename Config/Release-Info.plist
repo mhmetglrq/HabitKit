@@ -12,5 +12,24 @@
 	<array>
 		<string>com.nevereverstudio.HabitKit.refresh-reminders</string>
 	</array>
+	<!-- Ayarlar'daki gizlilik linki ve paywall; boşsa gösterilmez. -->
+	<key>PrivacyPolicyURL</key>
+	<string></string>
+	<!-- Boşsa Apple'ın standart EULA'sı. -->
+	<key>TermsOfUseURL</key>
+	<string></string>
+	<!-- Otomatik yedekler iCloud Drive'da "Kilim" klasöründe görünsün. -->
+	<key>NSUbiquitousContainers</key>
+	<dict>
+		<key>iCloud.com.nevereverstudio.HabitKit</key>
+		<dict>
+			<key>NSUbiquitousContainerIsDocumentScopePublic</key>
+			<true/>
+			<key>NSUbiquitousContainerName</key>
+			<string>Kilim</string>
+			<key>NSUbiquitousContainerSupportedFolderLevels</key>
+			<string>Any</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
