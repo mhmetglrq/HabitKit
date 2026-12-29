@@ -149,6 +149,22 @@ struct KilimRuleTests {
         #expect(eyeTiers == [0, 2, 1, 2])
     }
 
+    @Test("In the large widget the kilim cells stay square, stretch at most 10% and fit the space",
+          arguments: [CGSize(width: 306, height: 190), CGSize(width: 306, height: 154),
+                      CGSize(width: 306, height: 260), CGSize(width: 200, height: 300)])
+    func widgetCellSize(space: CGSize) {
+        let cell = KilimGrid.cellSize(in: space, gapRatio: 0.2, maxStretch: 0.1)
+        let gap = cell.width * 0.2
+        #expect(cell.height >= cell.width)
+        #expect(cell.height <= cell.width * 1.1 + 0.0001)
+        #expect(cell.width * 9 + gap * 8 <= space.width + 0.0001)
+        #expect(cell.height * 7 + gap * 6 <= space.height + 0.0001)
+        // Bir yönde alanı doldurur: ya genişlik ya yükseklik sınırda.
+        let usesWidth = abs(cell.width * 9 + gap * 8 - space.width) < 0.01
+        let usesHeight = abs(cell.height * 7 + gap * 6 - space.height) < 0.01
+        #expect(usesWidth || usesHeight)
+    }
+
     @Test("Patterns rotate weekly in order, and the week's pattern doesn't depend on Sunday or Monday start")
     func rotation() {
         let ids = (0..<8).map { KilimPattern.pattern(forWeekStarting: weekStart.adding(days: 7 * $0)).id }

@@ -126,38 +126,29 @@ private struct LargeView: View {
                                               expected: entry.expectedToday, today: entry.date)
             let (shown, overflow) = WidgetRules.visible(entry.habitsForToday, limit: 6)
             VStack(alignment: .leading, spacing: 12) {
-                // 7 günlük sütunların yerine bu haftanın kilimi; uygulamadaki çizimin aynısı.
+                // Üstte tek satır, altında bu haftanın kilimi; uygulamadaki çizimin aynısı.
+                // NEDEN cümle görünümde yok? Kilim kare kalsın diye yan sütun kalktı; cümle VoiceOver'da duruyor.
                 Link(destination: DeepLink.home.url) {
-                    HStack(alignment: .top, spacing: 14) {
-                        // Kilim kalan yüksekliğin tamamını alır; kareler boyuna uzar, altında boşluk kalmaz.
-                        KilimGrid(week: kilim, unwovenOpacity: 0.2, isAccented: isAccented,
-                                  accentedUnwovenOpacity: 0.2, fillsFrame: true)
-                            .frame(maxHeight: .infinity)
-                        VStack(alignment: .leading, spacing: 2) {
+                    VStack(spacing: 10) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("\(entry.completedToday) of \(entry.expectedToday)")
-                                .font(.system(size: 26, weight: .heavy).width(.expanded))
-                                .minimumScaleFactor(0.7)
-                                .lineLimit(1)
+                                .font(.system(size: 22, weight: .heavy).width(.expanded))
                                 .widgetAccentable()
                             Text("woven")
                                 .font(.system(.headline, weight: .heavy).width(.expanded))
-                            Spacer(minLength: 6)
-                            Text(message)
-                                .font(.caption)
-                                .foregroundStyle(.white.opacity(0.72))
-                                .lineLimit(4)
-                                .minimumScaleFactor(0.8)
+                            Spacer(minLength: 8)
                             Text(entry.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                                .font(.caption2.weight(.semibold))
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(.white.opacity(0.6))
-                                .padding(.top, 4)
                         }
-                        // NEDEN sabit genişlik? Kilim kalan genişliğin tamamını alsın; metin dar sütunda kırılır.
-                        .frame(width: 112, alignment: .leading)
-                        .frame(maxHeight: .infinity, alignment: .topLeading)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        // Kareler kare; boyuna en fazla %10 uzar. Kalan alanda yatayda ve dikeyde ortalı.
+                        KilimGrid(week: kilim, unwovenOpacity: 0.2, isAccented: isAccented,
+                                  accentedUnwovenOpacity: 0.2, maxStretch: 0.1)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     .foregroundStyle(.white)
-                    .frame(maxHeight: .infinity, alignment: .top)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(entry.completedToday) of \(entry.expectedToday) woven today. This week's kilim, \(kilim.pattern.name), \(kilim.wovenCount) of \(KilimWeek.cellCount) squares. \(message)")
