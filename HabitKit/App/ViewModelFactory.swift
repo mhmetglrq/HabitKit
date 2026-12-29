@@ -15,10 +15,17 @@ final class ViewModelFactory {
     @ObservationIgnored private let repository: HabitRepository
     @ObservationIgnored private let addHabitUseCase: AddHabitUseCase
     @ObservationIgnored private let suggestionService: HabitSuggestionService?
+    @ObservationIgnored private let notificationPermission: NotificationPermission
+    @ObservationIgnored private let kilimArchive: KilimArchive?
+    @ObservationIgnored private let now: () -> Date
 
     init(repository: HabitRepository, entitlements: EntitlementService,
-         suggestionService: HabitSuggestionService?) {
+         suggestionService: HabitSuggestionService?, notificationPermission: NotificationPermission,
+         kilimArchive: KilimArchive? = nil, now: @escaping () -> Date = { .now }) {
         self.repository = repository
+        self.kilimArchive = kilimArchive
+        self.now = now
+        self.notificationPermission = notificationPermission
         self.addHabitUseCase = AddHabitUseCase(repository: repository, entitlements: entitlements)
         self.suggestionService = suggestionService
     }
@@ -29,15 +36,17 @@ final class ViewModelFactory {
     }
 
     func makeHabitListViewModel() -> HabitListViewModel {
-        HabitListViewModel(repository: repository, addHabitUseCase: addHabitUseCase)
+        HabitListViewModel(repository: repository, addHabitUseCase: addHabitUseCase,
+                           kilimArchive: kilimArchive, now: now)
     }
 
     func makeFormViewModel(mode: HabitFormViewModel.Mode, existingColors: [HabitColor] = []) -> HabitFormViewModel {
-        HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: addHabitUseCase, existingColors: existingColors)
+        HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: addHabitUseCase,
+                           permission: notificationPermission, existingColors: existingColors)
     }
 
     func makeDetailViewModel(habit: Habit) -> HabitDetailViewModel {
-        HabitDetailViewModel(habit: habit, repository: repository)
+        HabitDetailViewModel(habit: habit, repository: repository, permission: notificationPermission)
     }
 
     func makeSuggestionsViewModel() -> SuggestionsViewModel? {

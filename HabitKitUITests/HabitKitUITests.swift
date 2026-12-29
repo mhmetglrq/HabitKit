@@ -14,9 +14,9 @@ final class HabitKitUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchApp() -> XCUIApplication {
+    private func launchApp(extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing"]
+        app.launchArguments = ["-ui-testing"] + extraArguments
         app.launch()
         return app
     }
@@ -41,17 +41,96 @@ final class HabitKitUITests: XCTestCase {
     }
 
     @MainActor
-    func testAddingHabitShowsCardAndWeekSummary() throws {
+    func testAddingHabitShowsCardAndKilim() throws {
         let app = launchApp()
         XCTAssertTrue(app.staticTexts["No habits yet"].waitForExistence(timeout: 5))
 
         addHabit(named: "Running", in: app)
-        XCTAssertTrue(app.staticTexts["0 of 1 done"].exists)
+        let kilim = kilimCard(in: app)
+        XCTAssertTrue(kilim.waitForExistence(timeout: 5))
+        XCTAssertTrue(kilimValue(kilim).hasPrefix("0 of 1 woven today"))
 
         app.buttons["Mark as done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Completed"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.staticTexts["1 of 1 done"].exists)
+        XCTAssertTrue(kilimValue(kilim).hasPrefix("1 of 1 woven today"))
         attachScreenshot("List with one completed habit")
+    }
+
+    @MainActor
+    private func kilimCard(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "KilimCard").firstMatch
+    }
+
+    @MainActor
+    private func kilimValue(_ card: XCUIElement) -> String {
+        card.value as? String ?? ""
+    }
+
+    /// "… 24 of 63 squares …" içindeki dokunan kare sayısı.
+    @MainActor
+    private func wovenSquares(_ card: XCUIElement) -> Int? {
+        let value = kilimValue(card)
+        guard let range = value.range(of: #"(\d+) of 63 squares"#, options: .regularExpression) else { return nil }
+        return Int(value[range].split(separator: " ")[0])
+    }
+
+    @MainActor
+    func testKilimCountStaysRightWithRapidTaps() throws {
+        // Perşembe: Running ve Reading yapılmış, Water değil → bugünün satırı 6 kare.
+        let app = launchApp(extraArguments: ["-ui-testing-sample-data", "3", "-ui-testing-today", "2026-12-31"])
+        let kilim = kilimCard(in: app)
+        XCTAssertTrue(kilim.waitForExistence(timeout: 5))
+        let start = try XCTUnwrap(wovenSquares(kilim))
+        XCTAssertTrue(kilimValue(kilim).hasPrefix("2 of 3 woven today"))
+
+        let check = app.buttons["Mark as done"].firstMatch
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
+        // NEDEN ekrana göre nokta? Buton etiketi her dokunuşta değişiyor; butona bağlı koordinat
+        // her seferinde "Mark as done"u yeniden arardı. Hızlı dokunuşlar aynı noktaya düşsün.
+        let frame = check.frame
+        let point = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY))
+        for _ in 0..<5 { point.tap() }
+        // Tek sayıda dokunuş: Water yapıldı, satır 9 kareye çıktı.
+        let woven = NSPredicate(format: "value BEGINSWITH '3 of 3 woven today'")
+        expectation(for: woven, evaluatedWith: kilim)
+        waitForExpectations(timeout: 5)
+        XCTAssertEqual(wovenSquares(kilim), start + 3)
+
+        point.tap()
+        let back = NSPredicate(format: "value BEGINSWITH '2 of 3 woven today'")
+        expectation(for: back, evaluatedWith: kilim)
+        waitForExpectations(timeout: 5)
+        XCTAssertEqual(wovenSquares(kilim), start)
+    }
+
+    @MainActor
+    func testKilimCollectionShowsFinishedWeeks() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-sample-data", "3", "-ui-testing-today", "2026-12-31"])
+        let kilim = kilimCard(in: app)
+        XCTAssertTrue(kilim.waitForExistence(timeout: 5))
+        kilim.tap()
+
+        XCTAssertTrue(app.staticTexts["Your kilims"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "KilimCurrent").firstMatch.exists)
+        let weeks = app.descendants(matching: .any).matching(identifier: "KilimWeek")
+        XCTAssertTrue(weeks.firstMatch.waitForExistence(timeout: 5))
+        // Örnek verinin geçmişi uzun; en fazla son 12 biten hafta doldurulur.
+        // Tarih aralığının biçimi bölgeye göre değişiyor; desen adı ve günler yeterli.
+        let label = weeks.firstMatch.label
+        XCTAssertTrue(label.hasPrefix("Star, "), label)
+        XCTAssertTrue(label.contains("21") && label.contains("27"), label)
+        app.buttons["Close"].tap()
+        XCTAssertTrue(kilim.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testKilimCollectionIsEmptyInTheFirstWeek() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-sample-data", "fresh"])
+        let kilim = kilimCard(in: app)
+        XCTAssertTrue(kilim.waitForExistence(timeout: 5))
+        kilim.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "kilim-empty").firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "KilimWeek").firstMatch.exists)
     }
 
     @MainActor
@@ -67,7 +146,9 @@ final class HabitKitUITests: XCTestCase {
         attachScreenshot("Paywall at free limit")
 
         app.buttons["Not now"].tap()
-        XCTAssertTrue(app.staticTexts["0 of 3 done"].waitForExistence(timeout: 3))
+        let kilim = kilimCard(in: app)
+        XCTAssertTrue(kilim.waitForExistence(timeout: 3))
+        XCTAssertTrue(kilimValue(kilim).hasPrefix("0 of 3 woven today"))
         XCTAssertFalse(app.textFields["Name"].exists)
     }
 
@@ -152,5 +233,116 @@ final class HabitKitUITests: XCTestCase {
 
         app.buttons["Close"].tap()
         XCTAssertTrue(app.staticTexts["Evening walk"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testRemindMeWithNotificationsOffShowsAlertAndStaysOff() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-notifications", "denied"])
+        app.buttons["Add Habit"].firstMatch.tap()
+        let remindMe = app.switches["Remind me"]
+        XCTAssertTrue(remindMe.waitForExistence(timeout: 5))
+        XCTAssertEqual(remindMe.value as? String, "0")
+
+        remindMe.switches.firstMatch.tap()
+
+        let alert = app.alerts["Notifications are off"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.buttons["Open Settings"].exists)
+        attachScreenshot("Notifications are off alert")
+        alert.buttons["Not now"].tap()
+
+        XCTAssertFalse(alert.exists)
+        XCTAssertEqual(remindMe.value as? String, "0")
+        XCTAssertFalse(app.datePickers.firstMatch.exists)
+    }
+
+    @MainActor
+    func testRemindMeShowsTimeAndDays() throws {
+        let app = launchApp()
+        app.buttons["Add Habit"].firstMatch.tap()
+        let remindMe = app.switches["Remind me"]
+        XCTAssertTrue(remindMe.waitForExistence(timeout: 5))
+
+        remindMe.switches.firstMatch.tap()
+
+        XCTAssertTrue(app.staticTexts["Every day"].waitForExistence(timeout: 3))
+        XCTAssertEqual(remindMe.value as? String, "1")
+        app.buttons["Saturday"].tap()
+        app.buttons["Sunday"].tap()
+        XCTAssertTrue(app.staticTexts["Weekdays"].waitForExistence(timeout: 2))
+        attachScreenshot("Reminder card")
+    }
+
+    @MainActor
+    func testDetailShowsNotificationsOffAndOpensSettings() throws {
+        // Örnek verideki "Reading" alışkanlığının hatırlatıcısı var; izin kapalı.
+        let app = launchApp(extraArguments: ["-ui-testing-sample-data", "3", "-ui-testing-notifications", "denied"])
+        let card = app.descendants(matching: .any).matching(identifier: "HabitCard").element(boundBy: 1)
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+
+        let off = app.buttons["reminder-off"]
+        XCTAssertTrue(off.waitForExistence(timeout: 5))
+        XCTAssertEqual(off.label, "Reminder, notifications off")
+        attachScreenshot("Detail notifications off")
+
+        off.tap()
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 10))
+        settings.terminate()
+    }
+
+    @MainActor
+    func testAddingWeeklyGoalShowsWeekProgress() throws {
+        let app = launchApp()
+        app.buttons["Add Habit"].firstMatch.tap()
+        let nameField = app.textFields["Name"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.tap()
+        nameField.typeText("Swim")
+
+        app.buttons["Weekly"].tap()
+        XCTAssertTrue(app.staticTexts["3 times a week"].waitForExistence(timeout: 3))
+        app.buttons["More days"].tap()
+        XCTAssertTrue(app.staticTexts["4 times a week"].waitForExistence(timeout: 3))
+        // Yeni alışkanlıkta not yok: değişecek bir seri yok.
+        XCTAssertFalse(app.descendants(matching: .any)["goal-change-note"].exists)
+        attachScreenshot("Weekly goal in form")
+        app.buttons["Save"].tap()
+
+        XCTAssertTrue(app.staticTexts["0/4 this week"].waitForExistence(timeout: 5))
+        let card = app.descendants(matching: .any).matching(identifier: "HabitCard").firstMatch
+        card.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["1/4 this week"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testPauseAndResumeFromDetail() throws {
+        let app = launchApp()
+        addHabit(named: "Running", in: app)
+        let card = app.descendants(matching: .any).matching(identifier: "HabitCard").firstMatch
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+
+        let pause = app.buttons["Pause habit"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !pause.isHittable { app.swipeUp() }
+        pause.tap()
+
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertFalse(pause.exists)
+        for _ in 0..<4 where !resume.isHittable { app.swipeDown() }
+        attachScreenshot("Paused detail")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["Paused"].waitForExistence(timeout: 5))
+
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        resume.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["No streak yet"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Paused"].exists)
     }
 }

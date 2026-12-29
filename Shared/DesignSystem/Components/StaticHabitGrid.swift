@@ -14,6 +14,8 @@ struct StaticHabitGrid: View {
     let isFilled: (Date) -> Bool
     var today: Date = .now
     var emptyOpacity: Double = Metrics.emptyOpacity
+    /// Duraklatılmış gün: içi boş çerçeve.
+    var isPaused: (Date) -> Bool = { _ in false }
     var calendar: Calendar = .current
 
     // Hücreler arası boşluğun hücreye oranı; tasarımdaki sıklığa yakın.
@@ -51,12 +53,32 @@ struct StaticHabitGrid: View {
         if let date {
             // NEDEN renk değil opaklık? Widget'ın tinted görünümünde renk kayboluyor ama
             // opaklık farkı kalıyor; dolu/boş ayrımı her görünümde aynı yolla yapılsın.
-            RoundedRectangle(cornerRadius: size * 0.3)
-                .fill(color.opacity(isFilled(date) ? 1 : emptyOpacity))
-                .frame(width: size, height: size)
+            let shape = RoundedRectangle(cornerRadius: size * 0.3)
+            Group {
+                if isFilled(date) {
+                    shape.fill(color)
+                } else if isPaused(date) {
+                    // NEDEN çerçeve? Kaçırılan günden ayrılsın ama dolu gibi de görünmesin;
+                    // tinted görünümde de şekil farkı kalır.
+                    shape.strokeBorder(color.opacity(0.6), lineWidth: max(1, size * 0.16))
+                } else {
+                    shape.fill(color.opacity(emptyOpacity))
+                }
+            }
+            .frame(width: size, height: size)
         } else {
             Color.clear.frame(width: size, height: size)
         }
+    }
+
+    /// Verilen alana sığan en çok hafta: hücreler yüksekliğe göre boyutlanır, sütunlar genişliği doldurur.
+    /// En az 1 hafta.
+    static func weeksToFill(width: CGFloat, height: CGFloat, gapRatio: CGFloat = 0.28) -> Int {
+        guard width > 0, height > 0 else { return 1 }
+        let cell = height / (7 + 6 * gapRatio)
+        // genişlik = hafta × hücre + (hafta − 1) × boşluk  →  hafta = (genişlik + boşluk) / (hücre + boşluk)
+        let gap = cell * gapRatio
+        return max(1, Int(((width + gap) / (cell + gap)).rounded(.down)))
     }
 
     /// Her sütun bir hafta (7 gün, haftanın ilk gününden başlar). Bu haftanın gelecek günleri nil.

@@ -31,7 +31,7 @@ private struct MediumView: View {
     @Environment(\.isAccented) private var isAccented
 
     var body: some View {
-        let (shown, overflow) = WidgetRules.visible(entry.habits, limit: 3)
+        let (shown, overflow) = WidgetRules.visible(entry.habitsForToday, limit: 3)
         if shown.isEmpty {
             EmptyWidgetView()
                 .containerBackground(for: .widget) { Color.surface }
@@ -44,6 +44,8 @@ private struct MediumView: View {
                         Rectangle().fill(.white.opacity(0.2)).frame(height: 1).padding(.horizontal, 16)
                     }
                     row(habit, isLast: index == shown.count - 1, overflow: overflow)
+                        // Duraklatılan satır sönük: bugün yapılacaklardan ayrılsın.
+                        .opacity(habit.isPaused(on: entry.date) ? 0.55 : 1)
                         .frame(maxHeight: .infinity)
                         .background(isAccented ? Color.clear : habit.color.field)
                 }
@@ -63,33 +65,48 @@ private struct MediumView: View {
                     HabitIcon(name: habit.icon)
                         .font(.body.weight(.semibold))
                         .frame(width: 24)
-                    // Uygulamadaki kart başlığı gibi heavy + expanded; sığmazsa sondan kısalır.
-                    Text(habit.name)
-                        .font(.system(.subheadline).weight(.heavy).width(.expanded))
-                        .fontWeight(.heavy)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 6) {
+                        RowTitle(name: habit.name)
+                        if isLast && overflow > 0 {
+                            // Son satırda ismin yanında: kenarlara ve köşeye yapışmadan okunur dursun.
+                            OverflowBadge(count: overflow, foreground: ink, isCapsule: true)
+                                .layoutPriority(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     SevenDayDots(habit: habit, today: entry.date, filled: ink, empty: ink.opacity(0.18), spacing: 3)
-                        .frame(width: 98)
+                        .frame(width: 84)
                 }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel("\(habit.name), \(habit.currentStreak(today: entry.date))-day streak")
+            .accessibilityLabel(StreakLabels.accessibility(for: habit, today: entry.date))
 
             WidgetCheckButton(habit: habit, today: entry.date, size: 32)
         }
         .foregroundStyle(ink)
         .padding(.horizontal, 16)
-        .overlay(alignment: .bottomTrailing) {
-            if isLast && overflow > 0 {
-                // Noktaların altında; widget'ın yuvarlak köşesi kesmesin diye köşeden uzakta.
-                OverflowBadge(count: overflow, foreground: ink)
-                    .padding(.trailing, 58)
-                    .padding(.bottom, 1)
-            }
+    }
+}
+
+/// Satır başlığı: önce uygulamadaki kart gibi heavy + expanded; sığmazsa aynı kalınlıkta
+/// normal genişliğe geçer, o da sığmazsa sondan kısalır.
+private struct RowTitle: View {
+    let name: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            text(width: .expanded).fixedSize(horizontal: true, vertical: false)
+            text(width: .standard)
         }
+    }
+
+    private func text(width: Font.Width) -> some View {
+        Text(name)
+            .font(.system(.subheadline, weight: .heavy).width(width))
+            .fontWeight(.heavy)
+            .lineLimit(1)
+            .truncationMode(.tail)
     }
 }
 
@@ -104,25 +121,37 @@ private struct LargeView: View {
             EmptyWidgetView(foreground: .white)
                 .containerBackground(for: .widget) { Color.summarySurface }
         } else {
-            let summary = WeekSummary.make(habits: entry.habits, today: entry.date)
-            let (shown, overflow) = WidgetRules.visible(entry.habits, limit: 6)
+            let kilim = entry.kilim
+            let message = KilimWeaver.message(week: kilim, done: entry.completedToday,
+                                              expected: entry.expectedToday, today: entry.date)
+            let (shown, overflow) = WidgetRules.visible(entry.habitsForToday, limit: 6)
             VStack(alignment: .leading, spacing: 12) {
+                // Üstte tek satır, altında bu haftanın kilimi; uygulamadaki çizimin aynısı.
+                // NEDEN cümle görünümde yok? Kilim kare kalsın diye yan sütun kalktı; cümle VoiceOver'da duruyor.
                 Link(destination: DeepLink.home.url) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("\(entry.completedToday) of \(entry.habits.count)")
-                                .font(.system(size: 28, weight: .heavy).width(.expanded))
+                    VStack(spacing: 10) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text("\(entry.completedToday) of \(entry.expectedToday)")
+                                .font(.system(size: 22, weight: .heavy).width(.expanded))
                                 .widgetAccentable()
-                            Spacer()
+                            Text("woven")
+                                .font(.system(.headline, weight: .heavy).width(.expanded))
+                            Spacer(minLength: 8)
                             Text(entry.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.7))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white.opacity(0.6))
                         }
-                        WidgetWeekColumns(summary: summary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        // Kareler kare; boyuna en fazla %10 uzar. Kalan alanda yatayda ve dikeyde ortalı.
+                        KilimGrid(week: kilim, unwovenOpacity: 0.2, isAccented: isAccented,
+                                  accentedUnwovenOpacity: 0.2, maxStretch: 0.1)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     .foregroundStyle(.white)
                 }
-                .accessibilityLabel("\(entry.completedToday) of \(entry.habits.count) done today")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(entry.completedToday) of \(entry.expectedToday) woven today. This week's kilim, \(kilim.pattern.name), \(kilim.wovenCount) of \(KilimWeek.cellCount) squares. \(message)")
 
                 buttons(shown)
                     .frame(height: shown.count > 3 ? 112 : 76)
@@ -146,6 +175,7 @@ private struct LargeView: View {
         return LazyVGrid(columns: columns, spacing: 8) {
             ForEach(habits) { habit in
                 HabitToggleTile(habit: habit, today: entry.date)
+                    .opacity(habit.isPaused(on: entry.date) ? 0.5 : 1)
                     .frame(height: rows == 2 ? 52 : 76)
             }
         }
@@ -206,7 +236,7 @@ private struct RectangularView: View {
     let entry: HabitEntry
 
     var body: some View {
-        let (shown, overflow) = WidgetRules.visible(entry.habits, limit: 3)
+        let (shown, overflow) = WidgetRules.visible(entry.habitsForToday, limit: 3)
         Group {
             if shown.isEmpty {
                 Text("No habits yet")
@@ -227,7 +257,8 @@ private struct RectangularView: View {
                                 .frame(width: 66)
                         }
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(habit.isCompleted(on: entry.date) ? "\(habit.name), done today" : "\(habit.name), not done today")
+                        .accessibilityLabel(habit.isPaused(on: entry.date) ? "\(habit.name), paused"
+                            : habit.isCompleted(on: entry.date) ? "\(habit.name), done today" : "\(habit.name), not done today")
                     }
                 }
                 .overlay(alignment: .topTrailing) {

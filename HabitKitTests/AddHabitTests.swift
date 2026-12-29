@@ -25,7 +25,8 @@ struct AddHabitTests {
             repository: repository,
             entitlements: FakeEntitlementService(isPro: isPro)
         )
-        return HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: useCase, existingColors: existingColors)
+        return HabitFormViewModel(mode: mode, repository: repository, addHabitUseCase: useCase,
+                                  permission: FakeNotificationPermission(), existingColors: existingColors)
     }
 
     @Test("Add is rejected at free limit")
@@ -145,11 +146,20 @@ struct AddHabitTests {
         #expect(HabitSymbols.featured.count == 12)
     }
 
-    @Test("Default color is the first unused color")
+    @Test("Default color is the first unused color, starting with green")
     func defaultColorFirstUnused() {
-        #expect(HabitColor.suggested(avoiding: []) == .red)
-        #expect(HabitColor.suggested(avoiding: [.red, .yellow]) == .orange)
-        #expect(HabitColor.suggested(avoiding: [.purple, .purple, .red]) == .orange)
+        #expect(HabitColor.suggested(avoiding: []) == .green)
+        #expect(HabitColor.suggested(avoiding: [.green, .purple]) == .blue)
+        #expect(HabitColor.suggested(avoiding: [.green, .green, .blue]) == .purple)
+    }
+
+    @Test("Red is suggested last and every color is in the suggestion order once")
+    func suggestionOrderEndsWithRed() {
+        #expect(HabitColor.suggestionOrder.last == .red)
+        #expect(Set(HabitColor.suggestionOrder) == Set(HabitColor.allCases))
+        #expect(HabitColor.suggestionOrder.count == HabitColor.allCases.count)
+        let allButRed = HabitColor.allCases.filter { $0 != .red }
+        #expect(HabitColor.suggested(avoiding: allButRed) == .red)
     }
 
     @Test("Default color is the least used when every color is taken")
@@ -158,15 +168,15 @@ struct AddHabitTests {
         // Her renk bir kez, maviden başka hepsi iki kez: en az kullanılan mavi.
         let used = all + all.filter { $0 != .blue }
         #expect(HabitColor.suggested(avoiding: used) == .blue)
-        // Eşitlikte sırada önce gelen.
-        #expect(HabitColor.suggested(avoiding: all) == .red)
+        // Eşitlikte öneri sırasında önce gelen.
+        #expect(HabitColor.suggested(avoiding: all) == .green)
     }
 
     @Test("New habit form starts with the suggested color, edit keeps the habit's color")
     func formUsesSuggestedColor() {
         let repository = FakeHabitRepository()
-        let create = makeFormViewModel(repository: repository, existingColors: [.red, .orange])
-        #expect(create.color == .yellow)
+        let create = makeFormViewModel(repository: repository, existingColors: [.green, .orange])
+        #expect(create.color == .blue)
 
         let habit = Habit(name: "Run", icon: "figure.run", color: .red)
         let edit = makeFormViewModel(mode: .edit(habit), repository: repository, existingColors: [.red])

@@ -10,9 +10,12 @@ struct HabitListView: View {
     @State private var isShowingForm = false
     @State private var isShowingPaywall = false
     @State private var isShowingSuggestions = false
+    @State private var isShowingKilims = false
     @State private var path: [Habit] = []
 
     @Environment(ViewModelFactory.self) private var factory
+    // Preview'larda yok; bildirime dokunma gibi URL dışı yönlendirmeler.
+    @Environment(DeepLinkInbox.self) private var deepLinks: DeepLinkInbox?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -54,10 +57,23 @@ struct HabitListView: View {
                 SuggestionsView(viewModel: suggestionsViewModel)
             }
         }
+        .sheet(isPresented: $isShowingKilims) {
+            KilimCollectionView(
+                current: viewModel.currentKilim,
+                past: viewModel.pastKilims,
+                today: CalendarDay(viewModel.today)
+            )
+        }
         .task { await viewModel.load() }
         // Widget'lardan gelen adresler: detay, ana ekran ya da form.
         .onOpenURL { url in
             guard let link = DeepLink(url: url) else { return }
+            Task { await open(link) }
+        }
+        // Bildirime dokunma: soğuk açılışta link ekran kurulmadan gelmiş olabilir, ilk değer de okunur.
+        .onChange(of: deepLinks?.pending, initial: true) { _, link in
+            guard let link else { return }
+            deepLinks?.pending = nil
             Task { await open(link) }
         }
         // NEDEN? Uygulama arka plandayken gün değişmiş ya da veri başka yerden değişmiş olabilir.
@@ -110,7 +126,18 @@ struct HabitListView: View {
                 if viewModel.habits.isEmpty {
                     emptyState
                 } else {
-                    WeekSummaryCard(summary: viewModel.weekSummary)
+                    let progress = viewModel.todayProgress
+                    KilimCard(
+                        week: viewModel.currentKilim,
+                        done: progress.done,
+                        expected: progress.expected,
+                        message: viewModel.kilimMessage,
+                        celebration: viewModel.celebration,
+                        weaveFeedback: viewModel.weaveFeedback
+                    )
+                    .contentShape(.rect(cornerRadius: Radius.card))
+                    .onTapGesture { isShowingKilims = true }
+                    .accessibilityAction { isShowingKilims = true }
 
                     ForEach(viewModel.habits) { habit in
                         HabitCard(habit: habit, today: viewModel.today) {
@@ -215,6 +242,7 @@ struct HabitListView: View {
         isShowingForm = false
         isShowingPaywall = false
         isShowingSuggestions = false
+        isShowingKilims = false
 
         switch link {
         case .home:

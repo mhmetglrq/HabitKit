@@ -57,16 +57,25 @@ final class SwiftDataHabitRepository: HabitRepository {
         let context = makeContext()
         guard let entity = try entity(id: id, in: context) else { return }
         
-        let day = calendar.startOfDay(for: date)
-        
-        if let index = entity.completionDates.firstIndex(of: day) {
-            entity.completionDates.remove(at: index)
+        var days = entity.days
+        let day = CalendarDay(date, timeZone: calendar.timeZone)
+        if days.contains(day) {
+            days.remove(day)
         } else {
-            entity.completionDates.append(day)
+            days.insert(day)
         }
+        entity.completionDays = days.sorted().map(\.string)
+        entity.daysMigrated = true
         try context.save()
     }
     
+    func setPauses(_ pauses: [PausePeriod], id: UUID) async throws {
+        let context = makeContext()
+        guard let entity = try entity(id: id, in: context) else { return }
+        entity.setPauses(pauses)
+        try context.save()
+    }
+
     private func entity(id: UUID, in context: ModelContext) throws -> HabitEntity? {
         var descriptor = FetchDescriptor<HabitEntity>(
             predicate: #Predicate{ $0.id == id }

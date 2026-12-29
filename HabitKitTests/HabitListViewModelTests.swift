@@ -166,7 +166,7 @@ struct HabitDetailViewModelTests {
         _ habit: Habit = Habit(name: "Read", icon: "book.fill", color: .orange)
     ) -> (HabitDetailViewModel, FakeHabitRepository) {
         let repository = FakeHabitRepository(habits: [habit])
-        return (HabitDetailViewModel(habit: habit, repository: repository), repository)
+        return (HabitDetailViewModel(habit: habit, repository: repository, permission: FakeNotificationPermission()), repository)
     }
 
     @Test("Tapping a past day marks it")
@@ -189,7 +189,7 @@ struct HabitDetailViewModelTests {
         await viewModel.toggle(on: tomorrow)
 
         #expect(viewModel.isCompleted(on: tomorrow) == false)
-        #expect(repository.storedHabits[0].completions.isEmpty)
+        #expect(repository.storedHabits[0].completedDays.isEmpty)
     }
 
     @Test("Failed day toggle rolls back")
@@ -286,7 +286,7 @@ struct HabitDetailViewModelTests {
         var calendar = Calendar(identifier: .gregorian)
         calendar.firstWeekday = 2 // Monday
         let habit = Habit(name: "Read", icon: "book.fill", color: .orange)
-        let viewModel = HabitDetailViewModel(habit: habit, repository: FakeHabitRepository(habits: [habit]), calendar: calendar)
+        let viewModel = HabitDetailViewModel(habit: habit, repository: FakeHabitRepository(habits: [habit]), permission: FakeNotificationPermission(), calendar: calendar)
 
         let days = viewModel.monthDays
         let first = try #require(days.compactMap { $0 }.first)

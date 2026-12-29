@@ -28,7 +28,7 @@ nonisolated struct StoreLocations: Sendable {
 
 enum HabitStore {
     static let appGroupIdentifier = "group.com.nevereverstudio.HabitKit"
-    static let schema = Schema([HabitEntity.self])
+    static let schema = Schema(versionedSchema: HabitSchemaV3.self)
 
     enum Role {
         /// Uygulama: gerekiyorsa migration'ı çalıştırır.
@@ -55,7 +55,9 @@ enum HabitStore {
 
     /// Belirli bir dosyadaki store. NEDEN açık URL? Varsayılan yapılandırma App Group
     /// entitlement'ı görünce store'u sessizce grup container'ına taşıyordu.
-    static func makeContainer(at url: URL, readOnly: Bool = false) throws -> ModelContainer {
+    /// Uygulama, widget ve eski store'un geçici kopyası hep buradan açılır: aynı şema geçiş planı,
+    /// ardından yarım kalmış gün dönüşümlerinin tamamlanması.
+    static func makeContainer(at url: URL) throws -> ModelContainer {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true
@@ -63,10 +65,13 @@ enum HabitStore {
         let configuration = ModelConfiguration(
             schema: schema,
             url: url,
-            allowsSave: !readOnly,
             cloudKitDatabase: .none
         )
-        return try ModelContainer(for: schema, configurations: configuration)
+        let container = try ModelContainer(for: schema, migrationPlan: HabitMigrationPlan.self, configurations: configuration)
+        // NEDEN her açılışta? Geçiş aşaması yarıda kesildiyse (uygulama kapandı, widget süreci
+        // öldürüldü) işaretlenmemiş kayıtlar burada tamamlanır. İşaretli kayda dokunulmaz.
+        try DayBackfill.run(in: ModelContext(container))
+        return container
     }
 
     static func makeInMemoryContainer() throws -> ModelContainer {

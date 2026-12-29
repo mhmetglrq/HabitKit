@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Release: yerel sunucu adresi ve ATS istisnası yok, sadece arka plan yenilemesi. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
+	<!-- BackgroundRefresh.identifier ile aynı olmalı; yoksa görev kaydı reddedilir. -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.nevereverstudio.HabitKit.refresh-reminders</string>
+	</array>
+</dict>
+</plist>

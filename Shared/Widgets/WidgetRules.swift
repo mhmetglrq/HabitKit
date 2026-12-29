@@ -19,6 +19,14 @@ nonisolated enum WidgetRules {
         selectedID.flatMap { id in habits.first { $0.id == id } } ?? habits.first
     }
 
+    /// Duraklatılanlar listenin sonuna; kendi aralarında sıra korunur.
+    // NEDEN? Widget'ta sığan satırlar bugün yapılacaklara ayrılsın; "+N" de bu sırayla sayılır.
+    static func todayOrder(_ habits: [Habit], today: Date, calendar: Calendar = .current) -> [Habit] {
+        let active = habits.filter { !$0.isPaused(on: today, calendar: calendar) }
+        let paused = habits.filter { $0.isPaused(on: today, calendar: calendar) }
+        return active + paused
+    }
+
     /// Sığan kadar alışkanlık ve sığmayanların sayısı ("+N").
     static func visible(_ habits: [Habit], limit: Int) -> (shown: [Habit], overflow: Int) {
         (Array(habits.prefix(limit)), max(0, habits.count - limit))

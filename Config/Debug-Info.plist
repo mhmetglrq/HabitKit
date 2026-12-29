@@ -11,5 +11,15 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<!-- Hatırlatıcıların uygulama açılmadan yenilenmesi için arka plan yenilemesi. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
+	<!-- BackgroundRefresh.identifier ile aynı olmalı; yoksa görev kaydı reddedilir. -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.nevereverstudio.HabitKit.refresh-reminders</string>
+	</array>
 </dict>
 </plist>

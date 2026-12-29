@@ -77,4 +77,14 @@ struct WidgetRulesTests {
         #expect(days.last == calendar.startOfDay(for: now))
         #expect(days.first == calendar.date(from: DateComponents(year: 2026, month: 12, day: 22)))
     }
+
+    @Test("Grid fills the width with as many weeks as fit the height")
+    func weeksToFill() {
+        // Hücre = 86.8 / 8.68 = 10, boşluk 2.8: 26 hafta = 26*10 + 25*2.8 = 330.
+        #expect(StaticHabitGrid.weeksToFill(width: 330, height: 86.8) == 26)
+        #expect(StaticHabitGrid.weeksToFill(width: 329, height: 86.8) == 25)
+        // Alan daralınca hafta azalır, hiçbir zaman 1'in altına inmez.
+        #expect(StaticHabitGrid.weeksToFill(width: 5, height: 86.8) == 1)
+        #expect(StaticHabitGrid.weeksToFill(width: 0, height: 0) == 1)
+    }
 }

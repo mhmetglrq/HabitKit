@@ -103,12 +103,21 @@ struct HabitStreak {
         #expect(habit.currentStreak(today: today, calendar: calendar) == 3)
     }
     
-        // 2 gün önce eksik → sadece bugün ve dün sayılır.
-    @Test("A missed day breaks the streak")
-    func missedDayBreaksStreak() {
+    // C4: tek kaçırılan gün seriyi bozmaz, sayılmaz da: 2 gün önce eksik → 4.
+    @Test("A single missed day does not break the streak")
+    func singleMissKeepsStreak() {
         let habit = Habit(name: "Water", icon: "drop.fill", color: .blue,
                           completions: daysAgo([0, 1, 3, 4]))
-        
+
+        #expect(habit.currentStreak(today: today, calendar: calendar) == 4)
+    }
+
+    // 2 ve 3 gün önce eksik: üst üste iki kaçırma → sadece bugün ve dün sayılır.
+    @Test("Two missed days in a row break the streak")
+    func twoMissesBreakStreak() {
+        let habit = Habit(name: "Water", icon: "drop.fill", color: .blue,
+                          completions: daysAgo([0, 1, 4, 5]))
+
         #expect(habit.currentStreak(today: today, calendar: calendar) == 2)
     }
     

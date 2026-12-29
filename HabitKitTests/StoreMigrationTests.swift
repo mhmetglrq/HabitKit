@@ -68,8 +68,8 @@ final class StoreMigrationTests {
         #expect(markerExists)
         let migrated = try await read(url)
         #expect(Set(migrated.map(\.id)) == [running.id, reading.id])
-        #expect(migrated.first { $0.id == running.id }?.completions == running.completions)
-        #expect(migrated.first { $0.id == reading.id }?.completions == reading.completions)
+        #expect(migrated.first { $0.id == running.id }?.completedDays == running.completedDays)
+        #expect(migrated.first { $0.id == reading.id }?.completedDays == reading.completedDays)
     }
 
     @Test("Migration keeps the old store in place and readable")

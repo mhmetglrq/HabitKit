@@ -36,11 +36,22 @@ private struct SmallHabitView: View {
                 // genişliğinde butonla çakışmasın.
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top) {
-                        Text("\(habit.currentStreak(today: entry.date))")
-                            .font(.system(size: 34, weight: .heavy).width(.expanded))
-                            .minimumScaleFactor(0.5)
-                            .lineLimit(1)
-                            .widgetAccentable()
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text("\(habit.currentStreak(today: entry.date))")
+                                .font(.system(size: 34, weight: .heavy).width(.expanded))
+                                .minimumScaleFactor(0.5)
+                                .lineLimit(1)
+                                .widgetAccentable()
+                            // Haftalık seride "wk"; duraklatılmışsa "paused".
+                            if let unit = StreakLabels.shortUnit(for: habit, today: entry.date) {
+                                Text(unit)
+                                    .font(.system(size: 13, weight: .heavy).width(.expanded))
+                                    .lineLimit(1)
+                                    .fixedSize()
+                            }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(StreakLabels.accessibility(for: habit, today: entry.date))
                         Spacer(minLength: 4)
                         WidgetCheckButton(habit: habit, today: entry.date, size: 40)
                     }
@@ -61,7 +72,8 @@ private struct SmallHabitView: View {
                     color: ink,
                     isFilled: { habit.isCompleted(on: $0) },
                     today: entry.date,
-                    emptyOpacity: isAccented ? accentedEmptyOpacity : 0.2
+                    emptyOpacity: isAccented ? accentedEmptyOpacity : 0.2,
+                    isPaused: { habit.isPaused(on: $0) }
                 )
                 .widgetAccentable()
             }
@@ -94,10 +106,16 @@ private struct CircularView: View {
                 // Tasarımdaki dolu daire; sistem arka planı kilit ekranında her zaman görünmüyor.
                 Circle().fill(.white.opacity(0.18))
                 VStack(spacing: -2) {
-                    Text("\(habit.currentStreak(today: entry.date))")
-                        .font(.system(size: 22, weight: .heavy).width(.expanded))
-                        .minimumScaleFactor(0.5)
-                        .widgetAccentable()
+                    HStack(alignment: .firstTextBaseline, spacing: 1) {
+                        Text("\(habit.currentStreak(today: entry.date))")
+                            .font(.system(size: 22, weight: .heavy).width(.expanded))
+                            .minimumScaleFactor(0.5)
+                            .widgetAccentable()
+                        // Dairede yer dar: sadece haftalık birimi; duraklatma isimden sonra değil.
+                        if habit.goal.isWeekly {
+                            Text("wk").font(.system(size: 9, weight: .heavy))
+                        }
+                    }
                     Text(habit.name)
                         .font(.system(size: 10, weight: .semibold))
                         .lineLimit(1)
@@ -106,11 +124,12 @@ private struct CircularView: View {
                 .padding(.horizontal, 7)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(habit.name), \(habit.currentStreak(today: entry.date))-day streak")
+            .accessibilityLabel(StreakLabels.accessibility(for: habit, today: entry.date))
             .widgetURL(DeepLink.habit(habit.id).url)
         } else {
             // Seçim yoksa bugünün halkası: kaç alışkanlık yapıldı.
-            let total = entry.habits.count
+            // Duraklatılan ve haftalık hedefi dolmuş alışkanlıklar bugün beklenmiyor.
+            let total = max(entry.expectedToday, 1)
             let done = entry.completedToday
             ZStack {
                 Circle().stroke(.white.opacity(accentedEmptyOpacity), lineWidth: 5)
@@ -119,13 +138,13 @@ private struct CircularView: View {
                     .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .widgetAccentable()
-                Text("\(done)/\(total)")
+                Text("\(done)/\(entry.expectedToday)")
                     .font(.system(size: 17, weight: .heavy).width(.expanded))
                     .minimumScaleFactor(0.6)
             }
             .padding(4)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(done) of \(total) done today")
+            .accessibilityLabel("\(done) of \(entry.expectedToday) done today")
             .widgetURL(DeepLink.home.url)
         }
     }

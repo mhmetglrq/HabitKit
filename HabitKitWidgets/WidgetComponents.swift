@@ -61,6 +61,9 @@ struct SevenDayDots: View {
                     let shape = RoundedRectangle(cornerRadius: proxy.size.width * cornerRatio, style: .continuous)
                     if done {
                         shape.fill(isAccented ? .white : filled).widgetAccentable()
+                    } else if habit.isPaused(on: day) {
+                        // Grid'deki gibi: duraklatılmış gün içi boş çerçeve.
+                        shape.strokeBorder((isAccented ? Color.white : filled).opacity(0.6), lineWidth: max(1, proxy.size.width * 0.16))
                     } else {
                         shape.fill(isAccented ? Color.white.opacity(accentedEmptyOpacity) : (empty ?? filled.opacity(Metrics.emptyOpacity)))
                     }
@@ -69,54 +72,6 @@ struct SevenDayDots: View {
             }
         }
         .accessibilityHidden(true)
-    }
-}
-
-/// Büyük widget'taki 7 günlük sütunlar. Uygulamadaki WeekColumns'tan farkı tinted görünüm:
-/// orada boş dilimlerin opak zemini kalkar, dilimler opaklıkla ayrılır.
-struct WidgetWeekColumns: View {
-    let summary: WeekSummary
-
-    @Environment(\.isAccented) private var isAccented
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(summary.days) { day in
-                let isToday = day.id == summary.today?.id
-                VStack(spacing: 5) {
-                    column(day, isToday: isToday)
-                    Text(day.date, format: .dateTime.weekday(.abbreviated))
-                        .font(.caption2.weight(isToday ? .heavy : .semibold))
-                        .foregroundStyle(.white.opacity(isToday ? 1 : 0.7))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func column(_ day: WeekSummary.Day, isToday: Bool) -> some View {
-        let count = max(summary.habitCount, 1)
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        // Dilimler arası ince boşluk: aynı renkli komşu dilimler birbirinden ayrılsın.
-        return VStack(spacing: isAccented ? 1.5 : 2) {
-            ForEach((0..<count).reversed(), id: \.self) { slot in
-                let done = slot < day.completedColors.count
-                if isAccented {
-                    Rectangle()
-                        .fill(.white.opacity(done ? 1 : accentedEmptyOpacity))
-                        .widgetAccentable(done)
-                } else {
-                    Rectangle().fill(done ? day.completedColors[slot].field : Color.summaryEmpty)
-                }
-            }
-        }
-        .clipShape(shape)
-        .overlay {
-            if isToday { shape.strokeBorder(.white, lineWidth: 2) }
-        }
     }
 }
 
@@ -147,11 +102,19 @@ struct EmptyWidgetView: View {
 struct OverflowBadge: View {
     let count: Int
     var foreground: Color = .primary
+    /// Renkli zeminde ayrışsın diye hafif dolgulu kapsül içinde.
+    var isCapsule = false
 
     var body: some View {
         Text("+\(count)")
-            .font(.caption.weight(.heavy))
+            .font(.footnote.weight(.heavy))
             .foregroundStyle(foreground)
+            .padding(.horizontal, isCapsule ? 7 : 0)
+            .padding(.vertical, isCapsule ? 2 : 0)
+            .background {
+                if isCapsule { Capsule().fill(foreground.opacity(0.14)) }
+            }
+            .fixedSize()
             .accessibilityLabel("\(count) more habits")
     }
 }

@@ -89,6 +89,9 @@ struct ToggleHabitIntent: AppIntent {
         try await repository.toggleCompletion(id: id, on: .now)
         // Aynı alışkanlığı gösteren diğer widget'lar da güncellensin.
         WidgetCenter.shared.reloadAllTimelines()
+        // İşaretlenen günün hatırlatıcısı kalksın, geri alınınca yeniden kurulsun. Uzantı
+        // bildirimlere erişemezse uygulama bir sonraki açılışta aynı eşitlemeyi yapar.
+        await SyncRemindersUseCase(repository: repository, scheduler: UserNotificationScheduler()).sync()
         return .result()
     }
 }

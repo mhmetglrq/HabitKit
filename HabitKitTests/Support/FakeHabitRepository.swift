@@ -19,7 +19,8 @@ final class FakeHabitRepository: HabitRepository {
     // anı yakalamamız gerekiyor. Kapı kapalıyken bütün çağrılar test açana kadar bekler.
     var isGateClosed = false
     private(set) var isWaitingAtGate = false
-    private var gateContinuation: CheckedContinuation<Void, Never>?
+    // Birden fazla çağrı aynı anda bekleyebilir (hızlı arka arkaya dokunuş).
+    private var gateContinuations: [CheckedContinuation<Void, Never>] = []
 
     init(habits: [Habit] = []) {
         self.storedHabits = habits
@@ -27,8 +28,9 @@ final class FakeHabitRepository: HabitRepository {
 
     func openGate() {
         isGateClosed = false
-        gateContinuation?.resume()
-        gateContinuation = nil
+        let waiting = gateContinuations
+        gateContinuations = []
+        waiting.forEach { $0.resume() }
     }
 
     /// Bir çağrı kapıya ulaşana kadar bekler.
@@ -46,7 +48,11 @@ final class FakeHabitRepository: HabitRepository {
     func saveHabit(_ habit: Habit) async throws {
         try await passGate()
         if let index = storedHabits.firstIndex(where: { $0.id == habit.id }) {
-            storedHabits[index] = habit
+            // Gerçek repository gibi: günler ve duraklatmalar korunur.
+            var updated = habit
+            updated.completedDays = storedHabits[index].completedDays
+            updated.pauses = storedHabits[index].pauses
+            storedHabits[index] = updated
         } else {
             storedHabits.append(habit)
         }
@@ -63,10 +69,16 @@ final class FakeHabitRepository: HabitRepository {
         storedHabits[index].toggleCompletion(on: date)
     }
 
+    func setPauses(_ pauses: [PausePeriod], id: UUID) async throws {
+        try await passGate()
+        guard let index = storedHabits.firstIndex(where: { $0.id == id }) else { return }
+        storedHabits[index].pauses = pauses
+    }
+
     private func passGate() async throws {
         if isGateClosed {
             isWaitingAtGate = true
-            await withCheckedContinuation { gateContinuation = $0 }
+            await withCheckedContinuation { gateContinuations.append($0) }
             isWaitingAtGate = false
         }
         if shouldFail { throw FakeError() }

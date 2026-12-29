@@ -13,5 +13,6 @@ struct HabitKitWidgetsBundle: WidgetBundle {
     var body: some Widget {
         SingleHabitWidget()
         HabitListWidget()
+        HabitCardWidget()
     }
 }

@@ -14,6 +14,7 @@ struct HabitDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.openURL) private var openURL
     // Dev seri sayısı da yazı boyutuyla büyüsün; minimumScaleFactor satıra sığdırır.
     @ScaledMetric(relativeTo: .largeTitle) private var streakSize: CGFloat = 112
 
@@ -37,7 +38,34 @@ struct HabitDetailView: View {
                         Text(habit.details)
                             .font(.body.weight(.medium))
                     }
+                    if viewModel.showsRemindersOff {
+                        // NEDEN saat yerine bu? Saat gösterilirse kullanıcı bildirimin geleceğini sanar.
+                        Button(action: openNotificationSettings) {
+                            Label("Notifications off", systemImage: "bell.slash.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(minHeight: Metrics.minTapTarget)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Reminder, notifications off")
+                        .accessibilityHint("Opens Settings")
+                        .accessibilityIdentifier("reminder-off")
+                    } else if let reminder = viewModel.reminderSummary {
+                        Label(reminder, systemImage: "bell.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.top, 6)
+                            .accessibilityLabel("Reminder, \(reminder)")
+                    }
                     stats
+                    if let progress = viewModel.weekProgress {
+                        Text(progress)
+                            .font(.headline)
+                            .accessibilityIdentifier("week-progress")
+                    }
+                }
+
+                if let since = viewModel.pausedSince {
+                    pausedCard(since: since, ink: ink)
                 }
 
                 MonthCalendarView(viewModel: viewModel, ink: ink, field: field)
@@ -47,12 +75,20 @@ struct HabitDetailView: View {
                         .displayFont(.headline)
                         .accessibilityAddTraits(.isHeader)
                     // Sadece görüntüleme: değiştirmek için yukarıdaki takvim var.
-                    StaticHabitGrid(weeks: 53, color: ink, isFilled: { viewModel.isCompleted(on: $0) }, today: viewModel.today)
+                    StaticHabitGrid(weeks: 53, color: ink, isFilled: { viewModel.isCompleted(on: $0) }, today: viewModel.today,
+                                    isPaused: { viewModel.isPaused(on: $0) })
                 }
 
-                Button("Delete habit") { isConfirmingDelete = true }
-                    .buttonStyle(.pill(.outlined, tint: ink))
-                    .disabled(viewModel.isDeleting)
+                VStack(spacing: 12) {
+                    if !viewModel.isPaused {
+                        Button("Pause habit") { Task { await viewModel.pause() } }
+                            .buttonStyle(.pill(.outlined, tint: ink))
+                            .disabled(viewModel.isChangingPause)
+                    }
+                    Button("Delete habit") { isConfirmingDelete = true }
+                        .buttonStyle(.pill(.outlined, tint: ink))
+                        .disabled(viewModel.isDeleting)
+                }
             }
             .foregroundStyle(ink)
             .padding(.horizontal, 20)
@@ -77,7 +113,8 @@ struct HabitDetailView: View {
                     .fontWeight(.bold)
             }
         }
-        .animation(.snappy, value: viewModel.habit.completions)
+        .animation(.snappy, value: viewModel.habit.completedDays)
+        .animation(.snappy, value: viewModel.habit.pauses)
         .confirmationDialog(
             "Delete \u{201C}\(habit.name)\u{201D}?",
             isPresented: $isConfirmingDelete,
@@ -100,6 +137,7 @@ struct HabitDetailView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { refresh() }
         }
+        .task { await viewModel.refreshNotificationStatus() }
         .task {
             for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
                 await viewModel.refresh()
@@ -130,7 +168,7 @@ struct HabitDetailView: View {
                 .accessibilityValue("\(viewModel.currentStreak)")
 
             VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 6) {
-                Text("day streak")
+                Text(viewModel.streakUnit)
                     .accessibilityHidden(true)
                 Text("\(viewModel.longestStreak) best")
                     .accessibilityLabel("Longest streak")
@@ -142,6 +180,27 @@ struct HabitDetailView: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 14)
         }
+    }
+
+    private func pausedCard(since: Date, ink: Color) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label {
+                Text("Paused since \(since.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
+            } icon: {
+                Image(systemName: "pause.circle.fill")
+            }
+            .font(.headline)
+            Text("Paused days don't count against your streak.")
+                .font(.subheadline)
+            Button("Resume") { Task { await viewModel.resume() } }
+                .buttonStyle(.pill(.filled, tint: ink, content: viewModel.habit.color.field))
+                .disabled(viewModel.isChangingPause)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ink.opacity(0.1), in: .rect(cornerRadius: Radius.card, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("paused-card")
     }
 
     private var monthRateText: String {
@@ -163,7 +222,16 @@ struct HabitDetailView: View {
     }
 
     private func refresh() {
-        Task { await viewModel.refresh() }
+        Task {
+            await viewModel.refresh()
+            await viewModel.refreshNotificationStatus()
+        }
+    }
+
+    private func openNotificationSettings() {
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+            openURL(url)
+        }
     }
 }
 

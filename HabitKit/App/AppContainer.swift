@@ -16,8 +16,12 @@ final class AppContainer {
     let entitlementService: EntitlementService
     let suggestionService: HabitSuggestionService?
     let viewModelFactory: ViewModelFactory
+    let reminderSync: SyncRemindersUseCase
+    let deepLinks = DeepLinkInbox()
+    private let isInMemory: Bool
 
     init(inMemory: Bool = false, locations: StoreLocations = .live) {
+        isInMemory = inMemory
         do {
             if inMemory {
                 modelContainer = try HabitStore.makeInMemoryContainer()
@@ -37,36 +41,108 @@ final class AppContainer {
             WidgetCenter.shared.reloadAllTimelines()
         }
 
+        let now = Self.makeClock(inMemory: inMemory)
         #if DEBUG
-        Self.insertSampleDataIfRequested(into: modelContainer, inMemory: inMemory)
+        Self.insertSampleDataIfRequested(into: modelContainer, inMemory: inMemory, today: now())
         #endif
 
-        habitRepository = WidgetReloadingHabitRepository(
-            base: SwiftDataHabitRepository(container: modelContainer),
-            // Bellek içi store'da (testler, preview'lar) widget'ların gösterecek verisi yok.
-            reload: inMemory ? {} : { WidgetCenter.shared.reloadAllTimelines() }
+        let base = SwiftDataHabitRepository(container: modelContainer)
+        let kilimArchive = KilimArchive(repository: SwiftDataKilimRepository(container: modelContainer))
+        // Bellek içi store'da (testler, preview'lar) gerçek bildirim kurulmaz; izin de sabit.
+        let notifications = inMemory ? nil : UserNotificationScheduler()
+        let sync = SyncRemindersUseCase(repository: base, scheduler: notifications ?? DisabledReminderScheduler())
+        reminderSync = sync
+        habitRepository = WritesObservingHabitRepository(
+            base: base,
+            // Bellek içi store'da widget'ların gösterecek verisi yok.
+            onWrite: inMemory ? {} : {
+                WidgetCenter.shared.reloadAllTimelines()
+                Task { await sync.sync() }
+            },
+            // Biten bir haftanın günü elle değişirse sadece o satır yenilenir.
+            onToggle: { date in
+                guard let habits = try? await base.fetchHabits() else { return }
+                try? await kilimArchive.dayEdited(date, habits: habits, now: now())
+            }
         )
         entitlementService = LocalEntitlementService()
         suggestionService = Self.makeSuggestionService()
         viewModelFactory = ViewModelFactory(
             repository: habitRepository,
             entitlements: entitlementService,
-            suggestionService: suggestionService
+            suggestionService: suggestionService,
+            notificationPermission: notifications ?? Self.makeFixedPermission(),
+            kilimArchive: kilimArchive,
+            now: now
         )
+    }
+
+    /// "Şimdi". DEBUG'da ekran görüntüleri için "-ui-testing-today 2026-12-31" o günün şu anki saati olur.
+    // NEDEN sadece bellek içi store'da? Gerçek veride yanlış gün işaretlenmesin.
+    private static func makeClock(inMemory: Bool) -> () -> Date {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if inMemory, let index = arguments.firstIndex(of: "-ui-testing-today"), arguments.indices.contains(index + 1),
+           let day = CalendarDay(string: arguments[index + 1]) {
+            let offset = Date.now.timeIntervalSince(Calendar.current.startOfDay(for: .now))
+            let start = day.date()
+            return { start.addingTimeInterval(offset) }
+        }
+        #endif
+        return { .now }
+    }
+
+    /// Açılış ve öne geliş: hatırlatıcı penceresi ileri kayar, yapılmış günlerin bildirimi kalkar.
+    func appBecameActive() async {
+        guard !isInMemory else { return }
+        await reminderSync.sync()
+        BackgroundRefresh.schedule()
+    }
+
+    func backgroundRefresh() async {
+        guard !isInMemory else { return }
+        await reminderSync.sync()
+        BackgroundRefresh.schedule()
+    }
+
+    /// Bildirimdeki "Mark done". Yazma decorator'dan geçtiği için widget'lar ve hatırlatıcılar güncellenir.
+    func markDoneFromNotification(habitID: UUID, day: CalendarDay?) async {
+        let date = day?.date() ?? .now
+        do {
+            let marked = try await MarkHabitDoneUseCase(repository: habitRepository).markDone(id: habitID, on: date)
+            // Zaten yapılmışsa yazma olmadı; yine de o günün bildirimi temizlensin.
+            if !marked { await reminderSync.sync() }
+        } catch {
+            await reminderSync.sync()
+        }
+    }
+
+    private static func makeFixedPermission() -> NotificationPermission {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-ui-testing-notifications"), arguments.indices.contains(index + 1) {
+            switch arguments[index + 1] {
+            case "denied": return FixedNotificationPermission(status: .denied, grantsOnRequest: false)
+            case "refuses": return FixedNotificationPermission(status: .notDetermined, grantsOnRequest: false)
+            default: break
+            }
+        }
+        #endif
+        return FixedNotificationPermission(status: .authorized, grantsOnRequest: true)
     }
 
     #if DEBUG
     // Ekran görüntüleri için: "-ui-testing-sample-data 5" gibi. Ücretsiz limit kontrolü
     // use case'te; burada store'a doğrudan yazıldığı için 5 alışkanlık da eklenebiliyor.
     // NEDEN sadece bellek içi store'da? Kullanıcının gerçek verisine yanlışlıkla yazılmasın.
-    private static func insertSampleDataIfRequested(into container: ModelContainer, inMemory: Bool) {
+    private static func insertSampleDataIfRequested(into container: ModelContainer, inMemory: Bool, today: Date) {
         let arguments = ProcessInfo.processInfo.arguments
         guard inMemory,
               let index = arguments.firstIndex(of: SampleData.launchArgument),
               arguments.indices.contains(index + 1) else { return }
 
         let context = container.mainContext
-        for habit in SampleData.habits(variant: arguments[index + 1]) {
+        for habit in SampleData.habits(variant: arguments[index + 1], today: today) {
             context.insert(HabitEntity(from: habit))
         }
         try? context.save()
