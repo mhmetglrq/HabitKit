@@ -26,7 +26,7 @@
 	</array>
 	<!-- Ayarlar'daki gizlilik linki ve paywall; boşsa gösterilmez. -->
 	<key>PrivacyPolicyURL</key>
-	<string></string>
+	<string>https://mhmetglrq.github.io/kilim-site/privacy.html</string>
 	<!-- Boşsa Apple'ın standart EULA'sı. -->
 	<key>TermsOfUseURL</key>
 	<string></string>

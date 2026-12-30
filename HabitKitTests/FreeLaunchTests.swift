@@ -55,4 +55,15 @@ struct FreeLaunchTests {
         let debug = try #require(NSDictionary(contentsOf: config.appending(path: "Debug-Info.plist")) as? [String: Any])
         #expect(AppConfig.resolveBaseURL(environment: [:], info: debug) == URL(string: "http://localhost:8000"))
     }
+
+    @Test("Both configurations have an https privacy policy address")
+    func privacyPolicyURL() throws {
+        let config = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Config")
+        for name in ["Debug-Info.plist", "Release-Info.plist"] {
+            let info = try #require(NSDictionary(contentsOf: config.appending(path: name)) as? [String: Any])
+            let url = try #require(AppConfig.url(info: info, key: "PrivacyPolicyURL"), "\(name)")
+            #expect(url.scheme == "https")
+        }
+    }
 }
