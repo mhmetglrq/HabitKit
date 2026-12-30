@@ -80,6 +80,12 @@ struct SuggestionsView: View {
             Text("You can turn this off anytime in Settings.")
                 .font(.subheadline)
                 .foregroundStyle(Color.secondaryText)
+            if let url = AppConfig.privacyPolicyURL {
+                Link("Privacy Policy", destination: url)
+                    .font(.subheadline.weight(.semibold))
+                    .underline()
+                    .accessibilityIdentifier("ai-consent-privacy-policy")
+            }
             VStack(spacing: 10) {
                 Button("Allow") { viewModel.allowAI() }
                     .buttonStyle(.pill())
