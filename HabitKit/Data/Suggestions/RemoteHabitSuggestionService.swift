@@ -108,6 +108,6 @@ final class RemoteHabitSuggestionService: HabitSuggestionService {
     static func normalizedGoal(_ goal: String?) -> String? {
         guard let trimmed = goal?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty else { return nil }
-        return String(trimmed.prefix(HabitSuggestionPolicy.goalMaxLength))
+        return trimmed.prefix(unicodeScalars: HabitSuggestionPolicy.goalMaxLength)
     }
 }

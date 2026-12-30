@@ -56,7 +56,7 @@ nonisolated struct HabitActivity: Equatable, Sendable {
         return habits.lazy
             .filter { !$0.isArchived }
             .compactMap { habit -> HabitActivity? in
-                let name = String(habit.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(nameMaxLength))
+                let name = habit.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(unicodeScalars: nameMaxLength)
                 guard !name.isEmpty else { return nil }
                 if habit.isPaused(on: todayDay) {
                     return HabitActivity(name: name, completedDays: 0, totalDays: 0)
@@ -111,4 +111,23 @@ final class ConsentGatedSuggestionService: HabitSuggestionService {
         guard consent.isAllowed else { throw HabitSuggestionError.consentRequired }
         return try await base.suggestions(for: request)
     }
+}
+
+extension String {
+    /// Sunucunun saydığı birim (Python len: Unicode scalar) ile sınır; karakteri ortadan bölmez.
+    // NEDEN Character değil? Bir emoji tek Character ama birkaç scalar olabilir; Character'a
+    // göre kırpılan metin sunucunun sınırını aşıp 422 alırdı.
+    nonisolated func prefix(unicodeScalars limit: Int) -> String {
+        var result = ""
+        var used = 0
+        for character in self {
+            let size = character.unicodeScalars.count
+            guard used + size <= limit else { break }
+            result.append(character)
+            used += size
+        }
+        return result
+    }
+
+    nonisolated var unicodeScalarCount: Int { unicodeScalars.count }
 }

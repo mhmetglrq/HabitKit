@@ -164,6 +164,14 @@ struct HabitActivityTests {
         #expect(result == [HabitActivity(name: "Paused", completedDays: 0, totalDays: 0)])
     }
 
+    @Test("Name limit counts Unicode scalars like the server, without splitting emoji")
+    func nameLimitCountsScalars() throws {
+        let family = "👨‍👩‍👧‍👦" // 1 Character, 7 scalars
+        let name = try #require(summaries([habit(String(repeating: family, count: 20))]).first?.name)
+        #expect(name.unicodeScalars.count == 98)
+        #expect(name == String(repeating: family, count: 14))
+    }
+
     @Test("At most 30 habits, names cut at 100 characters")
     func limits() {
         let habits = (0..<35).map { habit("H\($0)") }
