@@ -9,6 +9,23 @@ nonisolated enum AppConfig {
     static let baseURLEnvironmentKey = "HABIT_API_BASE_URL"
     static let baseURLInfoKey = "HabitAPIBaseURL"
 
+    /// Info.plist'teki "PrivacyPolicyURL"; boşsa link gösterilmez.
+    static var privacyPolicyURL: URL? {
+        url(info: Bundle.main.infoDictionary, key: "PrivacyPolicyURL")
+    }
+
+    /// Info.plist'teki "TermsOfUseURL"; boşsa Apple'ın standart lisans sözleşmesi (EULA).
+    static var termsOfUseURL: URL {
+        url(info: Bundle.main.infoDictionary, key: "TermsOfUseURL")
+            ?? URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+    }
+
+    static func url(info: [String: Any]?, key: String) -> URL? {
+        guard let raw = (info?[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let url = URL(string: raw), url.scheme?.lowercased() == "https", url.host() != nil else { return nil }
+        return url
+    }
+
     /// nil ise öneri özelliği kapalıdır (ör. Release'te henüz sunucu yok).
     static var suggestionsBaseURL: URL? {
         resolveBaseURL(

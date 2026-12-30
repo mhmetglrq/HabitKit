@@ -9,5 +9,5 @@ import Foundation
 import SwiftData
 
 /// Uygulamanın kullandığı güncel model.
-typealias HabitEntity = HabitSchemaV2.HabitEntity
+typealias HabitEntity = HabitSchemaV4.HabitEntity
 typealias KilimWeekEntity = HabitSchemaV3.KilimWeekEntity

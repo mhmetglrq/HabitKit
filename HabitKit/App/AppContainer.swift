@@ -14,10 +14,12 @@ final class AppContainer {
     let modelContainer: ModelContainer
     let habitRepository: HabitRepository
     let entitlementService: EntitlementService
+    let proStore: StoreKitProStore
     let suggestionService: HabitSuggestionService?
     let viewModelFactory: ViewModelFactory
     let reminderSync: SyncRemindersUseCase
     let deepLinks = DeepLinkInbox()
+    let autoBackup: AutoBackup
     private let isInMemory: Bool
 
     init(inMemory: Bool = false, locations: StoreLocations = .live) {
@@ -65,14 +67,39 @@ final class AppContainer {
                 try? await kilimArchive.dayEdited(date, habits: habits, now: now())
             }
         )
-        entitlementService = LocalEntitlementService()
+        // Bellek içi store'da (testler) son bilinen Pro durumu okunmaz ve yazılmaz.
+        let pro = StoreKitProStore(defaults: inMemory ? nil : .standard)
+        proStore = pro
+        entitlementService = pro
+        if !inMemory { pro.start() }
         suggestionService = Self.makeSuggestionService()
+        let backupStore = SwiftDataBackupStore(container: modelContainer)
+        // Bellek içi store'da (testler) iCloud'a yazılmaz.
+        let folder: @Sendable () -> URL?
+        if inMemory {
+            folder = { nil }
+        } else {
+            folder = { AutoBackup.iCloudFolder() }
+        }
+        let backup = AutoBackup(store: backupStore, folder: folder, now: now)
+        autoBackup = backup
+        let settings = SettingsDependencies(
+            store: backupStore,
+            autoBackup: backup,
+            // İçe aktarma repository'den geçmiyor: widget'lar ve hatırlatıcılar burada güncellenir.
+            onImported: inMemory ? {} : {
+                WidgetCenter.shared.reloadAllTimelines()
+                Task { await sync.sync() }
+            }
+        )
         viewModelFactory = ViewModelFactory(
             repository: habitRepository,
             entitlements: entitlementService,
             suggestionService: suggestionService,
             notificationPermission: notifications ?? Self.makeFixedPermission(),
             kilimArchive: kilimArchive,
+            settings: settings,
+            onboarding: Self.makeOnboardingStore(inMemory: inMemory),
             now: now
         )
     }
@@ -97,12 +124,14 @@ final class AppContainer {
         guard !isInMemory else { return }
         await reminderSync.sync()
         BackgroundRefresh.schedule()
+        await autoBackup.runIfNeeded()
     }
 
     func backgroundRefresh() async {
         guard !isInMemory else { return }
         await reminderSync.sync()
         BackgroundRefresh.schedule()
+        await autoBackup.runIfNeeded()
     }
 
     /// Bildirimdeki "Mark done". Yazma decorator'dan geçtiği için widget'lar ve hatırlatıcılar güncellenir.
@@ -115,6 +144,14 @@ final class AppContainer {
         } catch {
             await reminderSync.sync()
         }
+    }
+
+    // NEDEN bellek içinde kapalı? UI testleri ve preview'lar boş store'la açılıyor; ilk açılış
+    // ekranı onları örtmesin. "-ui-testing-onboarding" ile gösterilir.
+    private static func makeOnboardingStore(inMemory: Bool) -> OnboardingStore {
+        guard inMemory else { return UserDefaultsOnboardingStore() }
+        let show = ProcessInfo.processInfo.arguments.contains("-ui-testing-onboarding")
+        return InMemoryOnboardingStore(isCompleted: !show)
     }
 
     private static func makeFixedPermission() -> NotificationPermission {

@@ -9,9 +9,19 @@ import WidgetKit
 
 struct HabitEntry: TimelineEntry {
     let date: Date
-    let habits: [Habit]
+    /// Arşivdekiler dahil, uygulamadaki sırayla; kilim bunlardan hesaplanır.
+    let allHabits: [Habit]
     /// Kullanıcının widget'a seçtiği alışkanlık; seçilmemişse nil.
     var selectedID: UUID?
+
+    init(date: Date, habits: [Habit], selectedID: UUID? = nil) {
+        self.date = date
+        self.allHabits = habits
+        self.selectedID = selectedID
+    }
+
+    /// Gösterilen alışkanlıklar: arşivdekiler yok.
+    var habits: [Habit] { allHabits.filter { !$0.isArchived } }
 
     /// Seçili alışkanlık; silinmişse ya da seçim yoksa ilk alışkanlık.
     var habit: Habit? { WidgetRules.habit(in: habits, selectedID: selectedID) }
@@ -28,7 +38,7 @@ struct HabitEntry: TimelineEntry {
         let today = CalendarDay(date, timeZone: calendar.timeZone)
         return KilimWeaver.week(
             starting: KilimWeaver.weekStart(containing: today, firstWeekday: calendar.firstWeekday),
-            habits: habits, today: today, firstWeekday: calendar.firstWeekday, timeZone: calendar.timeZone
+            habits: allHabits, today: today, firstWeekday: calendar.firstWeekday, timeZone: calendar.timeZone
         )
     }
 

@@ -20,10 +20,11 @@ extension HabitEntity {
         setReminder(habit.reminder)
         weeklyTarget = habit.goal.weeklyTarget
         setPauses(habit.pauses)
+        archivedDay = habit.archivedOn?.string ?? ""
     }
 
     /// Sadece formda düzenlenen alanlar.
-    // NEDEN günler ve duraklatmalar yok? Form açıkken widget ya da bildirim başka bir context'ten
+    // NEDEN günler, duraklatmalar ve arşiv yok? Form açıkken widget ya da bildirim başka bir context'ten
     // gün işaretleyebiliyor; formdaki eski kopya kaydedilince bu işaretler eziliyordu. Günler
     // toggleCompletion, duraklatmalar setPauses ile yazılır. completionDates'e de yazılmaz:
     // V1'den kalan yedek, dokunulmadan kalır.
@@ -76,6 +77,7 @@ extension HabitEntity {
               completedDays: days,
               reminder: Reminder(minutesOfDay: reminderMinutes, weekdayMask: reminderWeekdays),
               goal: HabitGoal(weeklyTarget: weeklyTarget),
-              pauses: pauses)
+              pauses: pauses,
+              archivedOn: CalendarDay(string: archivedDay))
     }
 }

@@ -30,6 +30,7 @@ struct HabitKitApp: App {
             HabitListView(viewModel: container.viewModelFactory.makeHabitListViewModel())
                 .environment(container.viewModelFactory)
                 .environment(container.deepLinks)
+                .environment(container.proStore)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {

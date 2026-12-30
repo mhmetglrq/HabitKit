@@ -6,6 +6,13 @@
 import Foundation
 import Observation
 
+/// Ayarlar ekranının bağımlılıkları.
+struct SettingsDependencies {
+    let store: BackupStore
+    let autoBackup: AutoBackup?
+    var onImported: () -> Void = {}
+}
+
 // NEDEN ayrı bir factory? View'lar yeni ekranın ViewModel'ini kurmak zorunda ama
 // repository'ye erişmemeli. Factory bağımlılıkları private tutar, dışarıya sadece
 // hazır ViewModel verir. Environment ile taşındığı için ara view'lar parametre geçirmez.
@@ -17,12 +24,17 @@ final class ViewModelFactory {
     @ObservationIgnored private let suggestionService: HabitSuggestionService?
     @ObservationIgnored private let notificationPermission: NotificationPermission
     @ObservationIgnored private let kilimArchive: KilimArchive?
+    @ObservationIgnored private let settings: SettingsDependencies?
+    @ObservationIgnored private let onboarding: OnboardingStore?
     @ObservationIgnored private let now: () -> Date
 
     init(repository: HabitRepository, entitlements: EntitlementService,
          suggestionService: HabitSuggestionService?, notificationPermission: NotificationPermission,
-         kilimArchive: KilimArchive? = nil, now: @escaping () -> Date = { .now }) {
+         kilimArchive: KilimArchive? = nil, settings: SettingsDependencies? = nil, onboarding: OnboardingStore? = nil,
+         now: @escaping () -> Date = { .now }) {
         self.repository = repository
+        self.onboarding = onboarding
+        self.settings = settings
         self.kilimArchive = kilimArchive
         self.now = now
         self.notificationPermission = notificationPermission
@@ -37,7 +49,7 @@ final class ViewModelFactory {
 
     func makeHabitListViewModel() -> HabitListViewModel {
         HabitListViewModel(repository: repository, addHabitUseCase: addHabitUseCase,
-                           kilimArchive: kilimArchive, now: now)
+                           kilimArchive: kilimArchive, onboarding: onboarding, now: now)
     }
 
     func makeFormViewModel(mode: HabitFormViewModel.Mode, existingColors: [HabitColor] = []) -> HabitFormViewModel {
@@ -49,7 +61,26 @@ final class ViewModelFactory {
         HabitDetailViewModel(habit: habit, repository: repository, permission: notificationPermission)
     }
 
+    func makeOnboardingViewModel() -> OnboardingViewModel {
+        OnboardingViewModel(store: onboarding ?? InMemoryOnboardingStore(isCompleted: false), addHabitUseCase: addHabitUseCase)
+    }
+
+    func makeSettingsViewModel() -> SettingsViewModel {
+        SettingsViewModel(store: settings?.store ?? EmptyBackupStore(), autoBackup: settings?.autoBackup,
+                          permission: notificationPermission, onImported: settings?.onImported ?? {}, now: now)
+    }
+
     func makeSuggestionsViewModel() -> SuggestionsViewModel? {
         suggestionService.map { SuggestionsViewModel(service: $0, addHabitUseCase: addHabitUseCase) }
     }
+}
+
+/// Preview'lar için: boş yedek, içe aktarma bir şey yazmaz.
+@MainActor
+private struct EmptyBackupStore: BackupStore {
+    func snapshot(now: Date) async throws -> BackupDocument { BackupDocument(exportedAt: now, habits: [], kilims: []) }
+    func plan(for document: BackupDocument) async throws -> BackupImportPlan {
+        BackupImportPlan(document: document, existingHabits: [], existingKilimWeeks: [])
+    }
+    func apply(_ plan: BackupImportPlan) async throws {}
 }

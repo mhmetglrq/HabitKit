@@ -52,7 +52,7 @@ nonisolated struct StreakCalculator {
             if index >= 0 && index < count { done[index] = true }
         }
         var paused = Array(repeating: false, count: count)
-        for period in habit.pauses {
+        for period in habit.effectivePauses {
             let from = max(0, period.start.dayNumber - startNumber)
             let to = min(count, period.end.map { $0.dayNumber - startNumber } ?? count)
             // NEDEN yapılan gün hariç? Yapılmış bir günü duraklatmak seriyi düşürmesin (bugün yapıp

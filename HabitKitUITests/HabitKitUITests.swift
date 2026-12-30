@@ -7,6 +7,11 @@
 
 import XCTest
 
+private enum StoreKitIDs {
+    static let yearly = "com.nevereverstudio.HabitKit.pro.yearly"
+    static let lifetime = "com.nevereverstudio.HabitKit.pro.lifetime"
+}
+
 final class HabitKitUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -119,6 +124,14 @@ final class HabitKitUITests: XCTestCase {
         let label = weeks.firstMatch.label
         XCTAssertTrue(label.hasPrefix("Star, "), label)
         XCTAssertTrue(label.contains("21") && label.contains("27"), label)
+
+        // Biten kilim hikâye görseli olarak paylaşılır.
+        app.buttons["Share Star kilim"].firstMatch.tap()
+        let shareSheet = app.otherElements["ActivityListView"]
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: 10))
+        attachScreenshot("Kilim share sheet")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Your kilims"].waitForExistence(timeout: 5))
         app.buttons["Close"].tap()
         XCTAssertTrue(kilim.waitForExistence(timeout: 5))
     }
@@ -142,7 +155,21 @@ final class HabitKitUITests: XCTestCase {
 
         app.buttons["Add Habit"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Your three spots are full"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["Pro is coming soon"].isEnabled)
+        // Ürünler StoreKit'ten: scheme'de .storekit yoksa yüklenemez, yeniden deneme görünür.
+        let yearly = app.buttons[StoreKitIDs.yearly]
+        let unavailable = app.descendants(matching: .any).matching(identifier: "paywall-unavailable").firstMatch
+        let loaded = NSPredicate { _, _ in yearly.exists || unavailable.exists }
+        wait(for: [XCTNSPredicateExpectation(predicate: loaded, object: nil)], timeout: 10)
+        if yearly.exists {
+            XCTAssertTrue(app.buttons[StoreKitIDs.lifetime].exists)
+            XCTAssertTrue(app.buttons["Continue"].isEnabled)
+        } else {
+            XCTAssertFalse(app.buttons["Continue"].isEnabled)
+            XCTAssertTrue(app.buttons["Try Again"].exists)
+        }
+        XCTAssertTrue(app.buttons["Restore Purchases"].exists)
+        XCTAssertTrue(app.buttons["Manage Subscription"].exists)
+        XCTAssertTrue(app.links["Terms of Use"].exists || app.buttons["Terms of Use"].exists)
         attachScreenshot("Paywall at free limit")
 
         app.buttons["Not now"].tap()
@@ -150,6 +177,137 @@ final class HabitKitUITests: XCTestCase {
         XCTAssertTrue(kilim.waitForExistence(timeout: 3))
         XCTAssertTrue(kilimValue(kilim).hasPrefix("0 of 3 woven today"))
         XCTAssertFalse(app.textFields["Name"].exists)
+    }
+
+    @MainActor
+    private func cardNames(in app: XCUIApplication) -> [String] {
+        let cards = app.descendants(matching: .any).matching(identifier: "HabitCard")
+        return (0..<cards.count).compactMap { cards.element(boundBy: $0).staticTexts.firstMatch.label }
+    }
+
+    @MainActor
+    private func archiveFromDetail(_ name: String, in app: XCUIApplication) {
+        app.staticTexts[name].tap()
+        let archive = app.buttons["Archive habit"]
+        XCTAssertTrue(archive.waitForExistence(timeout: 5))
+        archive.tap()
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testArchiveRestoreAndDeleteFromArchive() throws {
+        let app = launchApp()
+        for name in ["Running", "Reading", "Water"] {
+            addHabit(named: name, in: app)
+        }
+
+        // Detaydan arşivle: listeden çıkar, limite sayılmaz.
+        archiveFromDetail("Running", in: app)
+        XCTAssertTrue(app.buttons["Archived (1)"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Running"].exists)
+        addHabit(named: "Yoga", in: app)
+
+        // Limitteyken geri almak paywall'u açar.
+        app.buttons["Archived (1)"].tap()
+        XCTAssertTrue(app.staticTexts["Running"].waitForExistence(timeout: 3))
+        attachScreenshot("Archive")
+        app.buttons["Restore"].tap()
+        XCTAssertTrue(app.staticTexts["Your three spots are full"].waitForExistence(timeout: 3))
+        app.buttons["Not now"].tap()
+
+        // Kalıcı silme onay ister.
+        app.buttons["Delete Running"].tap()
+        let confirm = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(app.staticTexts["This removes the habit and its entire history. Past kilims stay."].waitForExistence(timeout: 3))
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["Archived habits appear here."].waitForExistence(timeout: 3))
+        app.buttons["Done"].tap()
+        XCTAssertFalse(app.buttons["Archived (1)"].waitForExistence(timeout: 2))
+        XCTAssertEqual(cardNames(in: app), ["Reading", "Water", "Yoga"])
+    }
+
+    @MainActor
+    func testArchivedHabitCanBeRestoredUnderTheLimit() throws {
+        let app = launchApp()
+        addHabit(named: "Running", in: app)
+        addHabit(named: "Reading", in: app)
+        archiveFromDetail("Running", in: app)
+        XCTAssertTrue(app.buttons["Archived (1)"].waitForExistence(timeout: 3))
+        app.buttons["Archived (1)"].tap()
+        app.buttons["Restore"].tap()
+        XCTAssertTrue(app.staticTexts["Archived habits appear here."].waitForExistence(timeout: 3))
+        app.buttons["Done"].tap()
+        // Geri alınan listenin sonuna geçer.
+        XCTAssertTrue(app.staticTexts["Running"].waitForExistence(timeout: 3))
+        XCTAssertEqual(cardNames(in: app), ["Reading", "Running"])
+    }
+
+    @MainActor
+    func testDraggingReordersHabitsAndOrderSurvivesReload() throws {
+        let app = launchApp()
+        for name in ["Running", "Reading", "Water"] {
+            addHabit(named: name, in: app)
+        }
+        let water = app.staticTexts["Water"]
+        let running = app.staticTexts["Running"]
+        XCTAssertEqual(cardNames(in: app), ["Running", "Reading", "Water"])
+        water.press(forDuration: 1.0, thenDragTo: running, withVelocity: .slow, thenHoldForDuration: 1.0)
+
+        let reordered = NSPredicate { _, _ in self.cardNames(in: app) == ["Water", "Running", "Reading"] }
+        wait(for: [XCTNSPredicateExpectation(predicate: reordered, object: nil)], timeout: 5)
+        // Detaya gidip dönmek listeyi repository'den yeniden okur.
+        app.staticTexts["Reading"].tap()
+        XCTAssertTrue(app.staticTexts["Longest streak"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(water.waitForExistence(timeout: 3))
+        XCTAssertEqual(cardNames(in: app), ["Water", "Running", "Reading"])
+    }
+
+    @MainActor
+    func testSettingsShowsArchiveBackupNotificationsPrivacyAndVersion() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-sample-data", "3"])
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Export Backup"].exists)
+        XCTAssertTrue(app.buttons["Import Backup"].exists)
+        // Testlerde iCloud yok: otomatik yedek kapalı görünür, uygulama çalışır.
+        let iCloud = app.descendants(matching: .any).matching(identifier: "icloud-backup-status").firstMatch
+        XCTAssertTrue(iCloud.exists)
+        XCTAssertTrue("\(iCloud.label) \(iCloud.value ?? "")".contains("Off"), iCloud.debugDescription)
+        XCTAssertTrue(app.staticTexts["Reminders"].exists || app.otherElements["Reminders"].exists)
+        attachScreenshot("Settings")
+        // Büyük başlıkta sürüm satırı ilk ekranın altında kalıyor.
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Version"].exists || app.otherElements["Version"].exists)
+        app.swipeDown()
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Archive'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Archived habits appear here."].waitForExistence(timeout: 3))
+        attachScreenshot("Archive")
+    }
+
+    @MainActor
+    func testOnboardingPicksPresetsAndAddsThem() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-onboarding"])
+        XCTAssertTrue(app.staticTexts["Weave your week"].waitForExistence(timeout: 5))
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["One row a day"].waitForExistence(timeout: 3))
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["Pick a few to start"].waitForExistence(timeout: 3))
+        app.buttons["Read"].tap()
+        app.buttons["Walk"].tap()
+        attachScreenshot("Onboarding presets")
+        app.buttons["Add 2 Habits"].tap()
+        XCTAssertTrue(app.staticTexts["Read"].waitForExistence(timeout: 5))
+        XCTAssertEqual(cardNames(in: app), ["Read", "Walk"])
+    }
+
+    @MainActor
+    func testOnboardingCanBeSkipped() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-onboarding"])
+        XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 5))
+        app.buttons["Skip"].tap()
+        XCTAssertTrue(app.staticTexts["No habits yet"].waitForExistence(timeout: 5))
     }
 
     @MainActor

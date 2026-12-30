@@ -128,25 +128,43 @@ private struct CurrentKilimCard: View {
 
 private struct PastKilimCard: View {
     let week: KilimWeek
+    /// Paylaşım penceresinde kilimin kendisi görünsün; kart ekrana gelince bir kez çizilir.
+    @State private var preview: Image?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             KilimGrid(week: week, unwovenOpacity: 0.28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(week.pattern.name)
-                    .font(.headline)
-                Text(range)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.secondaryText)
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(week.pattern.name)
+                        .font(.headline)
+                    Text(range)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondaryText)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(week.pattern.name), \(range)")
+                .accessibilityValue("\(week.wovenCount) of \(KilimWeek.cellCount) squares woven")
+                .accessibilityIdentifier("KilimWeek")
+                Spacer(minLength: 0)
+                // Hikâye boyutunda görsel; alışkanlık adları yok.
+                ShareLink(item: KilimShareImage(week: week),
+                          preview: SharePreview("\(week.pattern.name) kilim", image: preview ?? Image(systemName: "square.grid.3x3.fill"))) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.body.weight(.semibold))
+                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                }
+                .foregroundStyle(.primary)
+                .padding(.top, -10)
+                .padding(.trailing, -10)
+                .accessibilityLabel("Share \(week.pattern.name) kilim")
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(week.pattern.name), \(range)")
-        .accessibilityValue("\(week.wovenCount) of \(KilimWeek.cellCount) squares woven")
-        .accessibilityIdentifier("KilimWeek")
+        .accessibilityElement(children: .contain)
+        .task(id: week) { preview = KilimShareImage(week: week).preview() }
     }
 
     private var range: String {

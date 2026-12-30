@@ -52,6 +52,7 @@ final class FakeHabitRepository: HabitRepository {
             var updated = habit
             updated.completedDays = storedHabits[index].completedDays
             updated.pauses = storedHabits[index].pauses
+            updated.archivedOn = storedHabits[index].archivedOn
             storedHabits[index] = updated
         } else {
             storedHabits.append(habit)
@@ -73,6 +74,24 @@ final class FakeHabitRepository: HabitRepository {
         try await passGate()
         guard let index = storedHabits.firstIndex(where: { $0.id == id }) else { return }
         storedHabits[index].pauses = pauses
+    }
+
+    func reorderHabits(_ ids: [UUID]) async throws {
+        try await passGate()
+        let listed = ids.compactMap { id in storedHabits.first { $0.id == id } }
+        let rest = storedHabits.filter { !ids.contains($0.id) }
+        storedHabits = listed + rest
+    }
+
+    func setArchived(_ day: CalendarDay?, pauses: [PausePeriod], id: UUID) async throws {
+        try await passGate()
+        guard let index = storedHabits.firstIndex(where: { $0.id == id }) else { return }
+        var habit = storedHabits.remove(at: index)
+        let wasArchived = habit.isArchived
+        habit.archivedOn = day
+        habit.pauses = pauses
+        // Gerçek repository gibi: arşivden çıkan sona geçer.
+        if wasArchived && day == nil { storedHabits.append(habit) } else { storedHabits.insert(habit, at: index) }
     }
 
     private func passGate() async throws {

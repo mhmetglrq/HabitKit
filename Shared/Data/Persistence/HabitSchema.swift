@@ -107,9 +107,60 @@ enum HabitSchemaV3: VersionedSchema {
     }
 }
 
+/// Elle sıralama ve arşiv. Kilim tablosu V3'teki ile aynı sınıf.
+// NEDEN yeni alışkanlık sınıfı? İki alan ekleniyor; ikisinin de varsayılanı var, geçiş lightweight.
+// Var olan kayıtlar sortOrder 0 ile gelir; liste eşitlikte createdAt'e baktığı için sıra değişmez.
+enum HabitSchemaV4: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(4, 0, 0) }
+    static var models: [any PersistentModel.Type] { [HabitEntity.self, HabitSchemaV3.KilimWeekEntity.self] }
+
+    @Model
+    final class HabitEntity {
+        var id: UUID = UUID()
+        var name: String = ""
+        var details: String = ""
+        var icon: String = "star.fill"
+        var colorRaw: String = "blue"
+        var createdAt: Date = Date.now
+        /// V1'deki günler. Dönüşümden sonra da dokunulmadan yedek olarak kalır; okunmaz.
+        var completionDates: [Date] = []
+        /// Tamamlanan günler, `yyyy-MM-dd`.
+        var completionDays: [String] = []
+        /// completionDates bu kayıtta completionDays'e dönüştürüldü mü. Yeni kayıtlar true doğar.
+        var daysMigrated: Bool = false
+        /// Günün dakikası (ör. 8:30 = 510); -1 kapalı.
+        var reminderMinutes: Int = -1
+        /// Hatırlatıcı günleri, bit maskesi (bit 0 = pazar).
+        var reminderWeekdays: Int = 0
+        /// Haftada kaç gün; 7 = her gün.
+        var weeklyTarget: Int = 7
+        /// Duraklatma başlangıçları ve devam günleri (`yyyy-MM-dd`, açık uçlu için boş).
+        var pauseStarts: [String] = []
+        var pauseEnds: [String] = []
+        /// Listedeki sıra; küçük önce, eşitlikte createdAt.
+        var sortOrder: Int = 0
+        /// Arşivlendiği gün (`yyyy-MM-dd`); boş = arşivde değil.
+        var archivedDay: String = ""
+
+        init(id: UUID, name: String, details: String, icon: String, colorRaw: String, createdAt: Date, completionDays: [String]) {
+            self.id = id
+            self.name = name
+            self.details = details
+            self.icon = icon
+            self.colorRaw = colorRaw
+            self.createdAt = createdAt
+            self.completionDays = completionDays
+            self.daysMigrated = true
+        }
+    }
+}
+
 enum HabitMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [HabitSchemaV1.self, HabitSchemaV2.self, HabitSchemaV3.self] }
-    static var stages: [MigrationStage] { [v1ToV2, v2ToV3] }
+    static var schemas: [any VersionedSchema.Type] { [HabitSchemaV1.self, HabitSchemaV2.self, HabitSchemaV3.self, HabitSchemaV4.self] }
+    static var stages: [MigrationStage] { [v1ToV2, v2ToV3, v3ToV4] }
+
+    // Sadece varsayılanlı iki alan ekleniyor; mevcut değerlere dokunulmuyor.
+    static let v3ToV4 = MigrationStage.lightweight(fromVersion: HabitSchemaV3.self, toVersion: HabitSchemaV4.self)
 
     // Sadece yeni tablo ekleniyor; mevcut kayıtlara dokunulmuyor.
     static let v2ToV3 = MigrationStage.lightweight(fromVersion: HabitSchemaV2.self, toVersion: HabitSchemaV3.self)
@@ -122,10 +173,20 @@ enum HabitMigrationPlan: SchemaMigrationPlan {
         toVersion: HabitSchemaV2.self,
         willMigrate: nil,
         didMigrate: { context in
-            try DayBackfill.run(in: context)
+            try DayBackfill.run(in: context, entity: HabitSchemaV2.HabitEntity.self)
         }
     )
 }
+
+/// DayBackfill'in okuyup yazdığı alanlar; V2 ve güncel sınıfta aynı.
+protocol LegacyDaysRecord: PersistentModel {
+    var completionDates: [Date] { get }
+    var completionDays: [String] { get set }
+    var daysMigrated: Bool { get set }
+}
+
+extension HabitSchemaV2.HabitEntity: LegacyDaysRecord {}
+extension HabitSchemaV4.HabitEntity: LegacyDaysRecord {}
 
 /// V1 günlerini (completionDates) completionDays'e çeviren, tekrar çalışması zararsız adım.
 enum DayBackfill {
@@ -133,10 +194,16 @@ enum DayBackfill {
 
     /// Dönüştürülen kayıt sayısı.
     @discardableResult
+    // NEDEN sınıf parametresi? Geçiş aşamasında context V2 modelini, açılışta güncel modeli tanıyor.
     static func run(in context: ModelContext, timeZone: TimeZone = .current) throws -> Int {
-        let pending = try context.fetch(FetchDescriptor<HabitSchemaV2.HabitEntity>(
-            predicate: #Predicate { $0.daysMigrated == false }
-        ))
+        try run(in: context, entity: HabitEntity.self, timeZone: timeZone)
+    }
+
+    @discardableResult
+    static func run<Entity: LegacyDaysRecord>(in context: ModelContext, entity: Entity.Type,
+                                              timeZone: TimeZone = .current) throws -> Int {
+        // Bellekte süzülüyor: genel tipte #Predicate kurulamıyor; kayıt sayısı küçük.
+        let pending = try context.fetch(FetchDescriptor<Entity>()).filter { !$0.daysMigrated }
         guard !pending.isEmpty else { return 0 }
         for entity in pending {
             // Günler ve işaret aynı kayıtta, aynı save'de: yarıda kesilirse ikisi birden yazılmamış olur.
