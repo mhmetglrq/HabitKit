@@ -31,8 +31,8 @@ final class SuggestionsViewModel {
         didSet {
             // NEDEN burada? TextField'a ne yazılır ya da yapıştırılırsa yapıştırılsın sınır
             // aşılmasın; backend daha uzun hedefi 422 ile reddediyor.
-            if goal.count > HabitSuggestionPolicy.goalMaxLength {
-                goal = String(goal.prefix(HabitSuggestionPolicy.goalMaxLength))
+            if goal.unicodeScalarCount > HabitSuggestionPolicy.goalMaxLength {
+                goal = goal.prefix(unicodeScalars: HabitSuggestionPolicy.goalMaxLength)
             }
         }
     }
@@ -64,6 +64,9 @@ final class SuggestionsViewModel {
     }
 
     var goalLimit: Int { HabitSuggestionPolicy.goalMaxLength }
+
+    /// Sayaçta gösterilen uzunluk; sunucunun saydığı gibi.
+    var goalLength: Int { goal.unicodeScalarCount }
 
     var isLoading: Bool { state == .loading }
 

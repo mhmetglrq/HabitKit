@@ -161,6 +161,16 @@ struct RemoteSuggestionServiceTests {
         #expect(goal.count == HabitSuggestionPolicy.goalMaxLength)
     }
 
+    @Test("Goal limit counts Unicode scalars like the server")
+    func goalLimitCountsScalars() async throws {
+        respond(status: 200, json: #"{"suggestions": []}"#)
+        let family = "👨‍👩‍👧‍👦" // 1 Character, 7 scalars
+        _ = try await makeService().suggestions(count: 3, goal: String(repeating: family, count: 50))
+        let goal = try #require(try sentBody()["goal"] as? String)
+        #expect(goal.unicodeScalars.count == 294)
+        #expect(goal == String(repeating: family, count: 42))
+    }
+
     @Test("Sends the install ID and reads the remaining quota")
     func installIDAndQuota() async throws {
         var captured: URLRequest?

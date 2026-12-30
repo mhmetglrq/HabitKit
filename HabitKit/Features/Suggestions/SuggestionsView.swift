@@ -117,10 +117,10 @@ struct SuggestionsView: View {
                     .accessibilityLabel("Your goal, optional")
                 // Sayaç sadece yazarken görünür; boş kartı kalabalıklaştırmasın.
                 if !viewModel.goal.isEmpty {
-                    Text("\(viewModel.goal.count)/\(viewModel.goalLimit)")
+                    Text("\(viewModel.goalLength)/\(viewModel.goalLimit)")
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(viewModel.goal.count >= viewModel.goalLimit ? Color.orange : Color.secondaryText)
-                        .accessibilityLabel("\(viewModel.goal.count) of \(viewModel.goalLimit) characters")
+                        .foregroundStyle(viewModel.goalLength >= viewModel.goalLimit ? Color.orange : Color.secondaryText)
+                        .accessibilityLabel("\(viewModel.goalLength) of \(viewModel.goalLimit) characters")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
