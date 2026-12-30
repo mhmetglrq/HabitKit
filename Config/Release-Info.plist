@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Sadece sistemin HTTPS'i (URLSession) kullanılıyor; kendi şifrelememiz yok, muaf. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<!-- Release: yerel sunucu adresi ve ATS istisnası yok, sadece arka plan yenilemesi. -->
 	<key>UIBackgroundModes</key>
 	<array>

@@ -67,7 +67,8 @@ final class ViewModelFactory {
 
     func makeSettingsViewModel() -> SettingsViewModel {
         SettingsViewModel(store: settings?.store ?? EmptyBackupStore(), autoBackup: settings?.autoBackup,
-                          permission: notificationPermission, onImported: settings?.onImported ?? {}, now: now)
+                          permission: notificationPermission, isSuggestionsAvailable: isSuggestionsAvailable,
+                          onImported: settings?.onImported ?? {}, now: now)
     }
 
     func makeSuggestionsViewModel() -> SuggestionsViewModel? {
