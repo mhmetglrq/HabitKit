@@ -162,6 +162,29 @@ final class ScreenshotTests: XCTestCase {
     }
 
     @MainActor
+    func testAIConsentSupportAndSettings() {
+        var app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-ui-testing-ask-ai-consent", "-ui-testing-suggestions", "support"]
+        app.launch()
+        app.buttons["Suggestions"].tap()
+        XCTAssertTrue(app.buttons["Allow"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Suggest"].exists)
+        shot("26 AI consent")
+
+        app.buttons["Allow"].tap()
+        XCTAssertTrue(app.buttons["Suggest"].waitForExistence(timeout: 5))
+        app.buttons["Suggest"].tap()
+        XCTAssertTrue(app.staticTexts["We're here for you"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Try again"].exists)
+        shot("27 AI support message")
+
+        app = launch("3")
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.switches["ai-consent-toggle"].waitForExistence(timeout: 5))
+        shot("28 Settings AI switch")
+    }
+
+    @MainActor
     func testPaywall() {
         let app = launch("3", pro: true)
         app.buttons["Add Habit"].firstMatch.tap()

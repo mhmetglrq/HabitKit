@@ -50,6 +50,13 @@ final class StubURLProtocol: URLProtocol {
 
 // MARK: - Remote service
 
+extension RemoteHabitSuggestionService {
+    /// Testlerde kısa yol: dil "en", alışkanlık yok.
+    func suggestions(count: Int, goal: String?, habits: [HabitActivity] = []) async throws -> HabitSuggestionBatch {
+        try await suggestions(for: HabitSuggestionRequest(count: count, goal: goal, language: "en", habits: habits))
+    }
+}
+
 @MainActor
 @Suite("Remote Suggestion Service", .serialized)
 struct RemoteSuggestionServiceTests {
@@ -175,6 +182,52 @@ struct RemoteSuggestionServiceTests {
         #expect(batch.remainingToday == nil)
     }
 
+    @Test("Body holds only count, goal, language and habit name with day counts")
+    func requestBodyShape() async throws {
+        respond(status: 200, json: #"{"suggestions": []}"#)
+        _ = try await makeService().suggestions(count: 3, goal: "sleep", habits: [
+            HabitActivity(name: "Walk", completedDays: 4, totalDays: 7)
+        ])
+        let body = try sentBody()
+        #expect(Set(body.keys) == ["count", "goal", "language", "habits"])
+        #expect(body["language"] as? String == "en")
+        let habits = try #require(body["habits"] as? [[String: Any]])
+        #expect(habits.count == 1)
+        #expect(Set(habits[0].keys) == ["name", "completed_days", "total_days"])
+        #expect(habits[0]["name"] as? String == "Walk")
+        #expect(habits[0]["completed_days"] as? Int == 4)
+        #expect(habits[0]["total_days"] as? Int == 7)
+    }
+
+    @Test("support_message comes through without suggestions")
+    func supportMessage() async throws {
+        respond(status: 200, json: #"{"suggestions": [], "support_message": "Please reach out to someone you trust."}"#)
+        let batch = try await makeService().suggestions(count: 3, goal: nil)
+        #expect(batch.supportMessage == "Please reach out to someone you trust.")
+        #expect(batch.suggestions.isEmpty)
+    }
+
+    @Test("Null or blank support_message is ignored", arguments: ["null", #""  ""#])
+    func noSupportMessage(value: String) async throws {
+        respond(status: 200, json: #"{"suggestions": [], "support_message": "# + value + "}")
+        #expect(try await makeService().suggestions(count: 3, goal: nil).supportMessage == nil)
+    }
+
+    @Test("Sources become web links, one per domain")
+    func sources() async throws {
+        respond(status: 200, json: """
+        {"suggestions": [
+          {"name": "Walk", "icon": "figure.walk", "color": "#34C759", "description": "", "reason": "",
+           "sources": ["https://www.cdc.gov/a", "https://www.cdc.gov/b", "javascript:alert(1)", "not a url",
+                       "https://nih.gov/x"]},
+          {"name": "Read", "icon": "moon.fill", "color": "#34C759", "description": "", "reason": ""}
+        ]}
+        """)
+        let suggestions = try await makeService().suggestions(count: 3, goal: nil).suggestions
+        #expect(suggestions[0].sources.map(\.absoluteString) == ["https://www.cdc.gov/a", "https://nih.gov/x"])
+        #expect(suggestions[1].sources.isEmpty)
+    }
+
     @Test("429 is today's limit, not a generic failure")
     func tooManyRequests() async throws {
         respond(status: 429)
@@ -293,7 +346,8 @@ struct SuggestionsViewModelTests {
         let habits = (0..<existingHabits).map { Habit(name: "Habit \($0)", icon: "star.fill", color: .blue) }
         let repository = FakeHabitRepository(habits: habits)
         let useCase = AddHabitUseCase(repository: repository, entitlements: FakeEntitlementService())
-        return (SuggestionsViewModel(service: service, addHabitUseCase: useCase), repository)
+        return (SuggestionsViewModel(service: service, addHabitUseCase: useCase,
+                                     consent: AIConsent(defaults: nil, initial: true)), repository)
     }
 
     @Test("Loaded suggestions are shown")

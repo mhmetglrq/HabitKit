@@ -20,8 +20,10 @@ struct PrivacySetupTests {
         let off = settings(ai: false).privacyText
         #expect(!off.contains("AI"))
         #expect(off.contains("no tracking"))
-        #expect(settings(ai: true).privacyText.hasSuffix(
-            "AI suggestions send the goal you type and a random ID used only for the daily limit."))
+        let on = settings(ai: true).privacyText
+        #expect(on.contains("your goal, your habit names and how often you did them are sent to our server and to OpenAI"))
+        #expect(on.contains("A random ID is used for the daily limit."))
+        #expect(on.contains("Notes are never sent."))
     }
 
     @Test("The built app carries the privacy manifest")
@@ -39,6 +41,10 @@ struct PrivacySetupTests {
         #expect(Set(collected.compactMap { $0["NSPrivacyCollectedDataType"] as? String })
                 == ["NSPrivacyCollectedDataTypeOtherUserContent", "NSPrivacyCollectedDataTypeDeviceID"])
         #expect(collected.allSatisfy { $0["NSPrivacyCollectedDataTypeTracking"] as? Bool == false })
+        #expect(collected.allSatisfy { $0["NSPrivacyCollectedDataTypeLinked"] as? Bool == true })
+        #expect(collected.allSatisfy {
+            $0["NSPrivacyCollectedDataTypePurposes"] as? [String] == ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+        })
     }
 
     @Test("The widget carries its own privacy manifest")

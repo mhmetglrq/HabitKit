@@ -15,6 +15,8 @@ final class SuggestionsViewModel {
         case loaded([HabitSuggestion])
         /// Backend mevcut alışkanlıkları eliyor; elinde yeni öneri kalmadıysa boş liste döner.
         case empty
+        /// Sunucu öneri yerine destek mesajı gönderdi.
+        case support(String)
         case failed(HabitSuggestionError)
     }
 
@@ -37,11 +39,28 @@ final class SuggestionsViewModel {
 
     private let service: HabitSuggestionService
     private let addHabitUseCase: AddHabitUseCase
+    private let consent: AIConsentStore
+    private let loadHabits: () async throws -> [Habit]
+    private let now: () -> Date
+    private let language: String
     private var task: Task<Void, Never>?
 
-    init(service: HabitSuggestionService, addHabitUseCase: AddHabitUseCase) {
+    init(service: HabitSuggestionService, addHabitUseCase: AddHabitUseCase, consent: AIConsentStore,
+         loadHabits: @escaping () async throws -> [Habit] = { [] }, now: @escaping () -> Date = { .now },
+         language: String = RemoteHabitSuggestionService.appLanguage()) {
         self.service = service
         self.addHabitUseCase = addHabitUseCase
+        self.consent = consent
+        self.loadHabits = loadHabits
+        self.now = now
+        self.language = language
+    }
+
+    /// İzin verilmediyse öneri ekranı yerine izin ekranı gösterilir.
+    var needsConsent: Bool { !consent.isAllowed }
+
+    func allowAI() {
+        consent.isAllowed = true
     }
 
     var goalLimit: Int { HabitSuggestionPolicy.goalMaxLength }
@@ -65,13 +84,15 @@ final class SuggestionsViewModel {
         case .invalidRequest:
             "The server rejected this request. Try a shorter or different goal."
         case .timedOut:
-            "The AI took longer than 2 minutes to respond."
+            "This is taking longer than usual. Please try again in a moment."
         case .network:
-            "Couldn't reach the suggestion server. Make sure it's running."
+            "Couldn't connect. Check your internet connection and try again."
         case .invalidResponse:
             "The server sent a response the app couldn't read."
         case .dailyLimitReached:
             "You've used today's AI suggestions. Try again tomorrow."
+        case .consentRequired:
+            "AI suggestions are turned off."
         }
     }
 
@@ -79,6 +100,11 @@ final class SuggestionsViewModel {
     @discardableResult
     func fetch() -> Task<Void, Never> {
         task?.cancel()
+        // İzin yoksa istek hazırlanmaz bile; ekran izin sorusunu gösterir.
+        guard consent.isAllowed else {
+            state = .idle
+            return Task {}
+        }
         state = .loading
         let goal = goal
         let task = Task { await run(goal: goal) }
@@ -110,22 +136,32 @@ final class SuggestionsViewModel {
 
     private func run(goal: String) async {
         do {
-            let batch = try await service.suggestions(
+            // Alışkanlıklar okunamazsa öneri yine istenir, sadece onlarsız.
+            let habits = (try? await loadHabits()) ?? []
+            let request = HabitSuggestionRequest(
                 count: HabitSuggestionPolicy.suggestionCount,
-                goal: goal
+                goal: goal,
+                language: language,
+                habits: HabitActivity.summaries(of: habits, today: now())
             )
+            let batch = try await service.suggestions(for: request)
             // İptal edilmiş eski bir istek geç dönerse yeni durumu ezmesin.
             guard !Task.isCancelled else { return }
             let suggestions = batch.suggestions
             remainingToday = batch.remainingToday
             addedIDs = []
-            state = suggestions.isEmpty ? .empty : .loaded(suggestions)
+            if let support = batch.supportMessage {
+                state = .support(support)
+            } else {
+                state = suggestions.isEmpty ? .empty : .loaded(suggestions)
+            }
         } catch is CancellationError {
             // Kullanıcı vazgeçti; cancel() durumu zaten idle'a aldı, hata gösterilmez.
         } catch let error as HabitSuggestionError {
             guard !Task.isCancelled else { return }
             if error == .dailyLimitReached { remainingToday = 0 }
-            state = .failed(error)
+            // İzin bu arada geri alındıysa hata değil; ekran izin sorusuna döner.
+            state = error == .consentRequired ? .idle : .failed(error)
         } catch {
             guard !Task.isCancelled else { return }
             state = .failed(.network)

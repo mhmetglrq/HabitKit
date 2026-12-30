@@ -26,11 +26,13 @@ final class SettingsViewModel {
 
     /// AI önerileri açık mı (sunucu adresi var mı); gizlilik metni buna göre.
     let isSuggestionsAvailable: Bool
+    @ObservationIgnored private let aiConsent: AIConsentStore?
 
     init(store: BackupStore, autoBackup: AutoBackup?, permission: NotificationPermission,
-         isSuggestionsAvailable: Bool = false,
+         isSuggestionsAvailable: Bool = false, aiConsent: AIConsentStore? = nil,
          onImported: @escaping () -> Void = {}, now: @escaping () -> Date = { .now }) {
         self.isSuggestionsAvailable = isSuggestionsAvailable
+        self.aiConsent = aiConsent
         self.store = store
         self.autoBackup = autoBackup
         self.permission = permission
@@ -38,13 +40,28 @@ final class SettingsViewModel {
         self.now = now
     }
 
-    /// Gizlilik bölümü. AI kapalıysa AI cümlesi yok.
-    // NEDEN burada? PrivacyInfo.xcprivacy'deki beyanla (hedef metni + rastgele kimlik) aynı şeyi söylemeli.
-    var privacyText: String {
-        let base = "Your habits stay on this device and in your own iCloud Drive backups. There's no account and no tracking."
-        guard isSuggestionsAvailable else { return base }
-        return base + " AI suggestions send the goal you type and a random ID used only for the daily limit."
+    /// Ayarlar'daki "AI suggestions" anahtarı. Kapatınca sunucuya hiçbir istek gitmez.
+    var isAIAllowed: Bool {
+        get {
+            access(keyPath: \.isAIAllowed)
+            return aiConsent?.isAllowed ?? false
+        }
+        set {
+            withMutation(keyPath: \.isAIAllowed) { aiConsent?.isAllowed = newValue }
+        }
     }
+
+    /// Gizlilik bölümü. AI kapalıysa AI cümlesi yok.
+    // NEDEN burada? PrivacyInfo.xcprivacy'deki beyanla (hedef metni, alışkanlık adları ve
+    // sayıları, rastgele kimlik) ve izin ekranıyla aynı şeyi söylemeli.
+    var privacyText: String {
+        let base = "Your habits are stored on this device and in your own iCloud Drive backups. There's no account and no tracking."
+        guard isSuggestionsAvailable else { return base }
+        return base + " " + Self.aiDisclosure
+    }
+
+    /// İzin ekranındaki metnin aynısı; notlar ve başka veri gitmez.
+    static let aiDisclosure = "If you allow AI suggestions, your goal, your habit names and how often you did them are sent to our server and to OpenAI to create suggestions. A random ID is used for the daily limit. Notes are never sent."
 
     var version: String {
         let info = Bundle.main.infoDictionary

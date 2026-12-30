@@ -8,7 +8,7 @@
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
-		<!-- AI önerileri: kullanıcının yazdığı hedef metni sunucuya gider. -->
+		<!-- AI önerileri (izinle): hedef metni, alışkanlık adları ve son 7 günün yapılma sayıları sunucuya ve OpenAI'a gider. Notlar gitmez. -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>

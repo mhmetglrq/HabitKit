@@ -60,6 +60,11 @@ struct SettingsView: View {
                 .listRowBackground(Color.surface)
 
                 Section("Privacy") {
+                    if viewModel.isSuggestionsAvailable {
+                        Toggle("AI suggestions", isOn: $viewModel.isAIAllowed)
+                            .tint(.green)
+                            .accessibilityIdentifier("ai-consent-toggle")
+                    }
                     Text(viewModel.privacyText)
                         .font(.subheadline)
                     if let url = AppConfig.privacyPolicyURL {
