@@ -60,7 +60,7 @@ struct SettingsView: View {
                 .listRowBackground(Color.surface)
 
                 Section("Privacy") {
-                    Text("Your habits stay on this device and in your own iCloud Drive backups. There's no account and no tracking. AI suggestions send only the goal you type.")
+                    Text(viewModel.privacyText)
                         .font(.subheadline)
                     if let url = AppConfig.privacyPolicyURL {
                         Link("Privacy Policy", destination: url)

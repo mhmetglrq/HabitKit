@@ -53,6 +53,41 @@ struct AddHabitTests {
         #expect(repository.storedHabits.count == 4)
     }
 
+    @Test("Pro off: a 4th habit is added, no limit")
+    func proDisabledHasNoLimit() async throws {
+        let repository = FakeHabitRepository(habits: makeHabits(3))
+        let useCase = AddHabitUseCase(repository: repository, entitlements: FakeEntitlementService(), proEnabled: false)
+
+        #expect(useCase.canAdd(currentCount: 3))
+        #expect(!useCase.hasHabitLimit)
+        try await useCase.add(Habit(name: "Fourth", icon: "star.fill", color: .red))
+        #expect(repository.storedHabits.count == 4)
+    }
+
+    @Test("Pro off: list, form and restore never ask for the paywall")
+    func proDisabledNoPaywall() async throws {
+        var archived = Habit(name: "Old", icon: "star.fill", color: .red)
+        archived.archive(on: CalendarDay(year: 2026, month: 12, day: 1))
+        let repository = FakeHabitRepository(habits: makeHabits(3) + [archived])
+        let useCase = AddHabitUseCase(repository: repository, entitlements: FakeEntitlementService(), proEnabled: false)
+        let list = HabitListViewModel(repository: repository, addHabitUseCase: useCase)
+        await list.load()
+        #expect(list.canAddHabit)
+        #expect(!list.hasHabitLimit)
+        #expect(await list.restore(archived))
+
+        let form = HabitFormViewModel(mode: .create, repository: repository, addHabitUseCase: useCase,
+                                      permission: FakeNotificationPermission())
+        form.name = "Fifth"
+        #expect(await form.save())
+        #expect(!form.limitReached)
+    }
+
+    @Test("Shipping config: Pro is off")
+    func shippingConfig() {
+        #expect(AppConfig.isProEnabled == false)
+    }
+
     @Test("Form cannot save an empty name")
     func formRequiresName() async {
         let repository = FakeHabitRepository()

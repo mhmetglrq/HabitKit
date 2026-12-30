@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Sadece sistemin HTTPS'i (URLSession) kullanılıyor; kendi şifrelememiz yok, muaf. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<!-- Sadece Debug: yerel öneri sunucusu. Release bu dosyayı kullanmaz. -->
 	<key>HabitAPIBaseURL</key>
 	<string>http://localhost:8000</string>

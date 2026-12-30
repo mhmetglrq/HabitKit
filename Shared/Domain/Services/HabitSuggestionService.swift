@@ -13,6 +13,15 @@ nonisolated enum HabitSuggestionError: Error, Equatable, Sendable {
     case timedOut
     case invalidResponse
     case network
+    /// Bugünün AI hakkı bitti (HTTP 429).
+    case dailyLimitReached
+}
+
+/// Bir öneri cevabı ve sunucunun bildirdiği bugünkü kalan hak.
+nonisolated struct HabitSuggestionBatch: Equatable, Sendable {
+    var suggestions: [HabitSuggestion]
+    /// "X-Quota-Remaining" başlığı; yoksa nil ve hiçbir şey gösterilmez.
+    var remainingToday: Int?
 }
 
 nonisolated enum HabitSuggestionPolicy {
@@ -23,5 +32,5 @@ nonisolated enum HabitSuggestionPolicy {
 
 @MainActor
 protocol HabitSuggestionService {
-    func suggestions(count: Int, goal: String?) async throws -> [HabitSuggestion]
+    func suggestions(count: Int, goal: String?) async throws -> HabitSuggestionBatch
 }

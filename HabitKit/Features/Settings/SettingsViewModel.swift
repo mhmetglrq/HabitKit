@@ -24,13 +24,26 @@ final class SettingsViewModel {
     @ObservationIgnored private let onImported: () -> Void
     @ObservationIgnored private let now: () -> Date
 
+    /// AI önerileri açık mı (sunucu adresi var mı); gizlilik metni buna göre.
+    let isSuggestionsAvailable: Bool
+
     init(store: BackupStore, autoBackup: AutoBackup?, permission: NotificationPermission,
+         isSuggestionsAvailable: Bool = false,
          onImported: @escaping () -> Void = {}, now: @escaping () -> Date = { .now }) {
+        self.isSuggestionsAvailable = isSuggestionsAvailable
         self.store = store
         self.autoBackup = autoBackup
         self.permission = permission
         self.onImported = onImported
         self.now = now
+    }
+
+    /// Gizlilik bölümü. AI kapalıysa AI cümlesi yok.
+    // NEDEN burada? PrivacyInfo.xcprivacy'deki beyanla (hedef metni + rastgele kimlik) aynı şeyi söylemeli.
+    var privacyText: String {
+        let base = "Your habits stay on this device and in your own iCloud Drive backups. There's no account and no tracking."
+        guard isSuggestionsAvailable else { return base }
+        return base + " AI suggestions send the goal you type and a random ID used only for the daily limit."
     }
 
     var version: String {

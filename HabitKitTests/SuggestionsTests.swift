@@ -54,12 +54,14 @@ final class StubURLProtocol: URLProtocol {
 @Suite("Remote Suggestion Service", .serialized)
 struct RemoteSuggestionServiceTests {
     private let baseURL = URL(string: "http://localhost:8000")!
+    static let installID = "6F9619FF-8B86-D011-B42D-00C04FC964FF"
 
     private func makeService(validSymbols: Set<String> = ["figure.walk", "moon.fill"]) -> RemoteHabitSuggestionService {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         return RemoteHabitSuggestionService(
             baseURL: baseURL,
+            installID: Self.installID,
             session: URLSession(configuration: configuration),
             symbolValidator: SymbolValidator { validSymbols.contains($0) }
         )
@@ -96,7 +98,7 @@ struct RemoteSuggestionServiceTests {
             return (response, Data(json.utf8))
         }
 
-        let suggestions = try await makeService().suggestions(count: 3, goal: "sleep better")
+        let suggestions = try await makeService().suggestions(count: 3, goal: "sleep better").suggestions
 
         let request = try #require(capturedRequest)
         #expect(request.httpMethod == "POST")
@@ -123,7 +125,7 @@ struct RemoteSuggestionServiceTests {
                          {"name": "Read", "color": "nope"}]}
         """)
 
-        let suggestions = try await makeService().suggestions(count: 3, goal: nil)
+        let suggestions = try await makeService().suggestions(count: 3, goal: nil).suggestions
 
         #expect(suggestions.map(\.name) == ["Read"])
         #expect(suggestions[0].color == .blue)
@@ -150,6 +152,35 @@ struct RemoteSuggestionServiceTests {
 
         let goal = try #require(try sentBody()["goal"] as? String)
         #expect(goal.count == HabitSuggestionPolicy.goalMaxLength)
+    }
+
+    @Test("Sends the install ID and reads the remaining quota")
+    func installIDAndQuota() async throws {
+        var captured: URLRequest?
+        StubURLProtocol.handler = { request in
+            captured = request
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
+                                           headerFields: ["X-Quota-Remaining": "3"])!
+            return (response, Data(#"{"suggestions": []}"#.utf8))
+        }
+        let batch = try await makeService().suggestions(count: 3, goal: nil)
+        #expect(captured?.value(forHTTPHeaderField: "X-Install-ID") == Self.installID)
+        #expect(batch.remainingToday == 3)
+    }
+
+    @Test("No quota header means nothing to show")
+    func missingQuota() async throws {
+        respond(status: 200, json: #"{"suggestions": []}"#)
+        let batch = try await makeService().suggestions(count: 3, goal: nil)
+        #expect(batch.remainingToday == nil)
+    }
+
+    @Test("429 is today's limit, not a generic failure")
+    func tooManyRequests() async throws {
+        respond(status: 429)
+        await #expect(throws: HabitSuggestionError.dailyLimitReached) {
+            try await makeService().suggestions(count: 3, goal: nil)
+        }
     }
 
     @Test("HTTP errors map to domain errors", arguments: [
@@ -308,6 +339,32 @@ struct SuggestionsViewModelTests {
 
         #expect(viewModel.state == .idle)
         #expect(viewModel.failureMessage == nil)
+    }
+
+    @Test("Remaining quota is shown when the server sends it")
+    func remainingQuota() async {
+        let service = FakeHabitSuggestionService()
+        service.remainingToday = 3
+        let (viewModel, _) = makeViewModel(service: service)
+        await viewModel.fetch().value
+        #expect(viewModel.remainingText == "3 AI suggestions left today")
+
+        service.remainingToday = 1
+        await viewModel.fetch().value
+        #expect(viewModel.remainingText == "1 AI suggestion left today")
+
+        service.remainingToday = nil
+        await viewModel.fetch().value
+        #expect(viewModel.remainingText == nil)
+    }
+
+    @Test("429 shows today's limit message, not the generic failure")
+    func dailyLimit() async {
+        let (viewModel, _) = makeViewModel(service: FakeHabitSuggestionService(result: .failure(.dailyLimitReached)))
+        await viewModel.fetch().value
+        #expect(viewModel.isDailyLimitReached)
+        #expect(viewModel.failureMessage == "You've used today's AI suggestions. Try again tomorrow.")
+        #expect(viewModel.remainingText == "0 AI suggestions left today")
     }
 
     @Test("Failure shows error and retry succeeds")

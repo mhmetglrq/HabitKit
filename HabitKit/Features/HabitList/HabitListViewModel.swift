@@ -37,6 +37,8 @@ final class HabitListViewModel {
 
     private let repository: HabitRepository
     private let addHabitUseCase: AddHabitUseCase
+    /// Pro kapalıyken sınır ve "free plan" metinleri yok.
+    var hasHabitLimit: Bool { addHabitUseCase.hasHabitLimit }
     private let kilimArchive: KilimArchive?
     private let onboarding: OnboardingStore?
     private let archiveUseCase: ArchiveHabitUseCase

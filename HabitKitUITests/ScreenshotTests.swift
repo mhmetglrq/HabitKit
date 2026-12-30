@@ -14,9 +14,9 @@ final class ScreenshotTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(_ variant: String, largestText: Bool = false) -> XCUIApplication {
+    private func launch(_ variant: String, largestText: Bool = false, pro: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing", "-ui-testing-sample-data", variant]
+        app.launchArguments = ["-ui-testing", "-ui-testing-sample-data", variant] + (pro ? ["-ui-testing-pro"] : [])
         if largestText {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
@@ -163,7 +163,7 @@ final class ScreenshotTests: XCTestCase {
 
     @MainActor
     func testPaywall() {
-        let app = launch("3")
+        let app = launch("3", pro: true)
         app.buttons["Add Habit"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Your three spots are full"].waitForExistence(timeout: 5))
         shot("24 Paywall")

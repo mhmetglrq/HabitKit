@@ -17,14 +17,17 @@ struct AddHabitUseCase {
 
     private let repository: HabitRepository
     private let entitlements: EntitlementService
+    /// false ise (Pro kapalı) sınır yok.
+    let hasHabitLimit: Bool
 
-    init(repository: HabitRepository, entitlements: EntitlementService) {
+    init(repository: HabitRepository, entitlements: EntitlementService, proEnabled: Bool = true) {
         self.repository = repository
         self.entitlements = entitlements
+        self.hasHabitLimit = proEnabled
     }
 
     func canAdd(currentCount: Int) -> Bool {
-        entitlements.isPro || currentCount < Self.freeHabitLimit
+        !hasHabitLimit || entitlements.isPro || currentCount < Self.freeHabitLimit
     }
 
     func add(_ habit: Habit) async throws {
