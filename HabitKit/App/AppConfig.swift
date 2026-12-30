@@ -6,6 +6,10 @@
 import Foundation
 
 nonisolated enum AppConfig {
+    /// Pro'nun tek anahtarı. false: alışkanlık sınırı yok, paywall açılmaz, ürünler yüklenmez.
+    // NEDEN kod değil ayar? İlk sürüm ücretsiz; StoreKit kodu ve testleri sonraki sürüm için duruyor.
+    static let isProEnabled = false
+
     static let baseURLEnvironmentKey = "HABIT_API_BASE_URL"
     static let baseURLInfoKey = "HabitAPIBaseURL"
 

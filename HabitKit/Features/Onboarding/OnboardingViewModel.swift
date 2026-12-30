@@ -68,7 +68,7 @@ final class OnboardingViewModel {
         self.addHabitUseCase = addHabitUseCase
     }
 
-    /// Ücretsiz planda en fazla limit kadar seçilebilir.
+    /// Sınır varsa (Pro açık, ücretsiz plan) en fazla limit kadar seçilebilir.
     var selectionLimit: Int {
         addHabitUseCase.canAdd(currentCount: HabitPreset.all.count) ? HabitPreset.all.count : AddHabitUseCase.freeHabitLimit
     }

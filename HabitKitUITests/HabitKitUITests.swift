@@ -148,7 +148,8 @@ final class HabitKitUITests: XCTestCase {
 
     @MainActor
     func testPaywallShowsAtFreeLimit() throws {
-        let app = launchApp()
+        // İlk sürümde Pro kapalı; paywall ancak Pro açıkken (eski davranış) görünür.
+        let app = launchApp(extraArguments: ["-ui-testing-pro"])
         for name in ["Running", "Reading", "Water"] {
             addHabit(named: name, in: app)
         }
@@ -196,7 +197,7 @@ final class HabitKitUITests: XCTestCase {
 
     @MainActor
     func testArchiveRestoreAndDeleteFromArchive() throws {
-        let app = launchApp()
+        let app = launchApp(extraArguments: ["-ui-testing-pro"])
         for name in ["Running", "Reading", "Water"] {
             addHabit(named: name, in: app)
         }
@@ -368,6 +369,42 @@ final class HabitKitUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 5))
         XCTAssertFalse(delete.exists)
+    }
+
+    @MainActor
+    func testFreeLaunchAddsFourthHabitWithoutPaywall() throws {
+        let app = launchApp()
+        for name in ["Running", "Reading", "Water", "Yoga"] {
+            addHabit(named: name, in: app)
+        }
+        XCTAssertFalse(app.staticTexts["Your three spots are full"].exists)
+        XCTAssertEqual(cardNames(in: app), ["Running", "Reading", "Water", "Yoga"])
+    }
+
+    @MainActor
+    func testSuggestionsShowRemainingQuota() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-suggestions", "quota"])
+        app.buttons["Get AI Suggestions"].tap()
+        app.buttons["Suggest"].tap()
+        XCTAssertTrue(app.staticTexts["3 AI suggestions left today"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSuggestionsDailyLimitOffersManualAdd() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-suggestions", "limit"])
+        app.buttons["Get AI Suggestions"].tap()
+        app.buttons["Suggest"].tap()
+        XCTAssertTrue(app.staticTexts["You've used today's AI suggestions. Try again tomorrow."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Couldn't get suggestions"].exists)
+        attachScreenshot("AI daily limit")
+
+        app.buttons["Add a habit yourself"].tap()
+        let nameField = app.textFields["Name"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.tap()
+        nameField.typeText("Stretch")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Stretch"].waitForExistence(timeout: 5))
     }
 
     @MainActor

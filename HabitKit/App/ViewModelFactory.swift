@@ -31,14 +31,14 @@ final class ViewModelFactory {
     init(repository: HabitRepository, entitlements: EntitlementService,
          suggestionService: HabitSuggestionService?, notificationPermission: NotificationPermission,
          kilimArchive: KilimArchive? = nil, settings: SettingsDependencies? = nil, onboarding: OnboardingStore? = nil,
-         now: @escaping () -> Date = { .now }) {
+         proEnabled: Bool = true, now: @escaping () -> Date = { .now }) {
         self.repository = repository
         self.onboarding = onboarding
         self.settings = settings
         self.kilimArchive = kilimArchive
         self.now = now
         self.notificationPermission = notificationPermission
-        self.addHabitUseCase = AddHabitUseCase(repository: repository, entitlements: entitlements)
+        self.addHabitUseCase = AddHabitUseCase(repository: repository, entitlements: entitlements, proEnabled: proEnabled)
         self.suggestionService = suggestionService
     }
 

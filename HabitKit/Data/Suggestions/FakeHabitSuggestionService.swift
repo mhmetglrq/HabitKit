@@ -10,6 +10,7 @@ import Foundation
 final class FakeHabitSuggestionService: HabitSuggestionService {
     var result: Result<[HabitSuggestion], HabitSuggestionError>
     var delay: Duration
+    var remainingToday: Int?
     private(set) var requests: [(count: Int, goal: String?)] = []
 
     init(result: Result<[HabitSuggestion], HabitSuggestionError> = .success(FakeHabitSuggestionService.samples),
@@ -18,11 +19,11 @@ final class FakeHabitSuggestionService: HabitSuggestionService {
         self.delay = delay
     }
 
-    func suggestions(count: Int, goal: String?) async throws -> [HabitSuggestion] {
+    func suggestions(count: Int, goal: String?) async throws -> HabitSuggestionBatch {
         requests.append((count, goal))
         // Task.sleep iptal edilince CancellationError fırlatır; gerçek servisle aynı davranış.
         try await Task.sleep(for: delay)
-        return try result.get()
+        return HabitSuggestionBatch(suggestions: try result.get(), remainingToday: remainingToday)
     }
 
     nonisolated static let samples: [HabitSuggestion] = [

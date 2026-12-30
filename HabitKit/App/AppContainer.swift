@@ -71,7 +71,9 @@ final class AppContainer {
         let pro = StoreKitProStore(defaults: inMemory ? nil : .standard)
         proStore = pro
         entitlementService = pro
-        if !inMemory { pro.start() }
+        let proEnabled = Self.isProEnabled
+        // Pro kapalıyken ürünler yüklenmez, işlem dinlenmez.
+        if !inMemory && proEnabled { pro.start() }
         suggestionService = Self.makeSuggestionService()
         let backupStore = SwiftDataBackupStore(container: modelContainer)
         // Bellek içi store'da (testler) iCloud'a yazılmaz.
@@ -100,8 +102,17 @@ final class AppContainer {
             kilimArchive: kilimArchive,
             settings: settings,
             onboarding: Self.makeOnboardingStore(inMemory: inMemory),
+            proEnabled: proEnabled,
             now: now
         )
+    }
+
+    /// `AppConfig.isProEnabled`. DEBUG'da "-ui-testing-pro" paywall UI testleri için açar.
+    static var isProEnabled: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-ui-testing-pro") { return true }
+        #endif
+        return AppConfig.isProEnabled
     }
 
     /// "Şimdi". DEBUG'da ekran görüntüleri için "-ui-testing-today 2026-12-31" o günün şu anki saati olur.
@@ -195,6 +206,11 @@ final class AppContainer {
         case "slow": return FakeHabitSuggestionService(delay: .seconds(120))
         case "empty": return FakeHabitSuggestionService(result: .success([]), delay: .milliseconds(300))
         case "failed": return FakeHabitSuggestionService(result: .failure(.serviceUnavailable), delay: .milliseconds(300))
+        case "limit": return FakeHabitSuggestionService(result: .failure(.dailyLimitReached), delay: .milliseconds(300))
+        case "quota":
+            let service = FakeHabitSuggestionService(delay: .milliseconds(300))
+            service.remainingToday = 3
+            return service
         default: return FakeHabitSuggestionService(delay: .milliseconds(300))
         }
     }
@@ -210,6 +226,6 @@ final class AppContainer {
             return makeFakeSuggestionService(arguments: process.arguments)
         }
         #endif
-        return AppConfig.suggestionsBaseURL.map { RemoteHabitSuggestionService(baseURL: $0) }
+        return AppConfig.suggestionsBaseURL.map { RemoteHabitSuggestionService(baseURL: $0, installID: InstallID.current()) }
     }
 }

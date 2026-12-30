@@ -24,7 +24,9 @@ struct ArchivedHabitsView: View {
                             .listRowBackground(Color.surface)
                     }
                 } footer: {
-                    Text("Archived habits keep their history and past kilims. They don't count toward the free plan.")
+                    Text(viewModel.hasHabitLimit
+                         ? "Archived habits keep their history and past kilims. They don't count toward the free plan."
+                         : "Archived habits keep their history and past kilims.")
                 }
             }
         }

@@ -104,7 +104,8 @@ struct OnboardingView: View {
         onboardingPage(title: "Pick a few to start",
              message: viewModel.selectionLimit < HabitPreset.all.count
                 ? "Choose up to \(viewModel.selectionLimit). You can change them any time."
-                : "You can change them any time.") {
+                // Sınır yokken de az sayıyla başlamayı öneriyoruz; hepsini seçmek engellenmez.
+                : "Two or three is a good start. You can add more any time.") {
             // NEDEN tek sütun? İki sütunda "Meditate" gibi adlar kelimenin ortasından bölünüyordu.
             VStack(spacing: 10) {
                 ForEach(HabitPreset.all) { preset in

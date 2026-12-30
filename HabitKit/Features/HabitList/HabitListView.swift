@@ -11,6 +11,7 @@ struct HabitListView: View {
     @State private var isShowingForm = false
     @State private var isShowingPaywall = false
     @State private var isShowingSuggestions = false
+    @State private var opensFormAfterSuggestions = false
     @State private var isShowingKilims = false
     @State private var isShowingArchive = false
     @State private var isShowingSettings = false
@@ -57,9 +58,19 @@ struct HabitListView: View {
             PaywallView(habitLimit: AddHabitUseCase.freeHabitLimit)
         }
         // Önerilerden eklenen alışkanlıklar listeye yansısın diye kapanınca yenilenir.
-        .sheet(isPresented: $isShowingSuggestions, onDismiss: reload) {
+        .sheet(isPresented: $isShowingSuggestions, onDismiss: {
+            reload()
+            // Hak bitince "Add a habit yourself": sheet kapandıktan sonra form açılır.
+            if opensFormAfterSuggestions {
+                opensFormAfterSuggestions = false
+                addTapped()
+            }
+        }) {
             if let suggestionsViewModel = factory.makeSuggestionsViewModel() {
-                SuggestionsView(viewModel: suggestionsViewModel)
+                SuggestionsView(viewModel: suggestionsViewModel) {
+                    opensFormAfterSuggestions = true
+                    isShowingSuggestions = false
+                }
             }
         }
         .sheet(isPresented: $isShowingKilims) {

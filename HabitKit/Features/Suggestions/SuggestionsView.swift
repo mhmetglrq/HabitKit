@@ -10,9 +10,12 @@ struct SuggestionsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var isGoalFocused: Bool
+    /// Hak bitince elle eklemeye geçiş; sheet kapanır, form açılır.
+    private let onAddManually: () -> Void
 
-    init(viewModel: SuggestionsViewModel) {
+    init(viewModel: SuggestionsViewModel, onAddManually: @escaping () -> Void = {}) {
         _viewModel = State(initialValue: viewModel)
+        self.onAddManually = onAddManually
     }
 
     var body: some View {
@@ -94,7 +97,7 @@ struct SuggestionsView: View {
             }
             .buttonStyle(.pill())
             .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
-            .disabled(viewModel.isLoading)
+            .disabled(viewModel.isLoading || viewModel.isDailyLimitReached)
         }
         .padding(16)
         .background(Color.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
@@ -102,6 +105,14 @@ struct SuggestionsView: View {
 
     @ViewBuilder
     private var stateContent: some View {
+        // Başlık gelmediyse hiçbir şey gösterilmez; hak bitince aşağıdaki kart anlatıyor.
+        if let remaining = viewModel.remainingText, !viewModel.isDailyLimitReached {
+            Text(remaining)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondaryText)
+                .padding(.horizontal, 4)
+                .accessibilityIdentifier("ai-quota")
+        }
         switch viewModel.state {
         case .idle:
             Text("Leave the goal empty for general ideas. Habits you already track won't be suggested again.")
@@ -137,6 +148,17 @@ struct SuggestionsView: View {
             ) {
                 Button("Try again") { viewModel.fetch() }
                     .buttonStyle(.pill(.outlined))
+            }
+
+        case .failed(.dailyLimitReached):
+            // NEDEN ayrı? Bu bir arıza değil; yarın tekrar denenebilir, elle ekleme hep açık.
+            MessageCard(
+                systemImage: "moon.zzz",
+                title: "That's all for today",
+                message: viewModel.failureMessage ?? ""
+            ) {
+                Button("Add a habit yourself", action: onAddManually)
+                    .buttonStyle(.pill())
             }
 
         case .failed:
