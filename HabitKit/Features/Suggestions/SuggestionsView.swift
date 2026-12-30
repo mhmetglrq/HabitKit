@@ -22,8 +22,13 @@ struct SuggestionsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
-                goalCard
-                stateContent
+                // İzin verilmeden ne hedef alanı ne de "Suggest" görünür; hiçbir istek gidemez.
+                if viewModel.needsConsent {
+                    consentContent
+                } else {
+                    goalCard
+                    stateContent
+                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
@@ -40,7 +45,7 @@ struct SuggestionsView: View {
         } message: {
             Text(viewModel.errorMessage ?? "")
         }
-        // NEDEN? Sheet kapandıktan sonra 2 dakikalık bir istek arka planda boşuna sürmesin.
+        // NEDEN? Sheet kapandıktan sonra uzun bir istek arka planda boşuna sürmesin.
         .onDisappear { viewModel.cancel() }
     }
 
@@ -59,6 +64,35 @@ struct SuggestionsView: View {
             .buttonStyle(.plain)
         }
         .padding(.top, 20)
+    }
+
+    private var consentContent: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Image(systemName: "sparkles")
+                .font(.largeTitle)
+                .accessibilityHidden(true)
+            Text("Before you get AI suggestions")
+                .displayFont(.title2)
+                .accessibilityAddTraits(.isHeader)
+            Text("Your goal, your habit names and how often you did them are sent to our server and to OpenAI to create suggestions. A random ID is used for the daily limit.")
+                .font(.body)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("You can turn this off anytime in Settings.")
+                .font(.subheadline)
+                .foregroundStyle(Color.secondaryText)
+            VStack(spacing: 10) {
+                Button("Allow") { viewModel.allowAI() }
+                    .buttonStyle(.pill())
+                    .accessibilityIdentifier("ai-consent-allow")
+                Button("Not now") { dismiss() }
+                    .buttonStyle(.pill(.outlined))
+                    .accessibilityIdentifier("ai-consent-not-now")
+            }
+            .padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(Color.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
     }
 
     private var goalCard: some View {
@@ -121,7 +155,7 @@ struct SuggestionsView: View {
                 .padding(.horizontal, 4)
 
         case .loading:
-            MessageCard(title: "Thinking…", message: "This can take up to 2 minutes.") {
+            MessageCard(title: "Thinking…", message: "This usually takes less than a minute.") {
                 ProgressView()
                     .controlSize(.large)
                     .frame(maxWidth: .infinity)
@@ -139,6 +173,17 @@ struct SuggestionsView: View {
                     Task { await viewModel.add(suggestion) }
                 }
             }
+            Text("General wellness ideas, not medical advice.")
+                .font(.footnote)
+                .foregroundStyle(Color.secondaryText)
+                .padding(.horizontal, 4)
+
+        case .support(let message):
+            // NEDEN sade? Bu bir hata ya da başarı değil: tekrar deneme ve kutlama yok.
+            MessageCard(systemImage: "heart", title: "We're here for you", message: message) {
+                EmptyView()
+            }
+            .accessibilityIdentifier("ai-support-message")
 
         case .empty:
             MessageCard(
@@ -181,7 +226,7 @@ struct SuggestionsView: View {
     }
 }
 
-private struct SuggestionCard: View {
+struct SuggestionCard: View {
     let suggestion: HabitSuggestion
     let isAdded: Bool
     let onAdd: () -> Void
@@ -214,6 +259,12 @@ private struct SuggestionCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            if let sources = Self.sourcesText(suggestion.sources) {
+                Text(sources)
+                    .font(.footnote.weight(.medium))
+                    .tint(ink)
+            }
+
             // NEDEN disabled değil? Pasif buton soluklaşıyor; tasarımda "Added" tam renkli
             // çerçeve. Tekrar eklemeyi ViewModel zaten engelliyor.
             Button(isAdded ? "Added" : "Add habit", action: onAdd)
@@ -225,6 +276,25 @@ private struct SuggestionCard: View {
         .padding(16)
         .background(field, in: .rect(cornerRadius: Radius.card, style: .continuous))
         .animation(.snappy, value: isAdded)
+    }
+
+    /// "Source: cdc.gov"; her alan adı kendi adresine link.
+    static func sourcesText(_ sources: [URL]) -> AttributedString? {
+        guard !sources.isEmpty else { return nil }
+        var text = AttributedString(sources.count == 1 ? "Source: " : "Sources: ")
+        for (index, url) in sources.enumerated() {
+            if index > 0 { text += AttributedString(", ") }
+            var link = AttributedString(displayHost(url))
+            link.link = url
+            link.underlineStyle = .single
+            text += link
+        }
+        return text
+    }
+
+    static func displayHost(_ url: URL) -> String {
+        let host = url.host()?.lowercased() ?? url.absoluteString
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 }
 

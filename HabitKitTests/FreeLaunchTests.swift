@@ -45,15 +45,14 @@ struct FreeLaunchTests {
         #expect(!json.contains(id))
     }
 
-    @Test("Release has no backend address, so the AI button is hidden")
-    func releaseWithoutBackend() throws {
-        let plist = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "Config/Release-Info.plist")
-        let info = try #require(NSDictionary(contentsOf: plist) as? [String: Any])
-        #expect(AppConfig.resolveBaseURL(environment: [:], info: info) == nil)
-
-        let factory = ViewModelFactory(repository: FakeHabitRepository(), entitlements: FakeEntitlementService(),
-                                       suggestionService: nil, notificationPermission: FakeNotificationPermission())
-        #expect(!factory.isSuggestionsAvailable)
+    @Test("Release uses the live backend over HTTPS; Debug stays on localhost")
+    func releaseBackend() throws {
+        let config = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Config")
+        let release = try #require(NSDictionary(contentsOf: config.appending(path: "Release-Info.plist")) as? [String: Any])
+        #expect(AppConfig.resolveBaseURL(environment: [:], info: release)
+                == URL(string: "https://habitkit-fastapi-production.up.railway.app"))
+        let debug = try #require(NSDictionary(contentsOf: config.appending(path: "Debug-Info.plist")) as? [String: Any])
+        #expect(AppConfig.resolveBaseURL(environment: [:], info: debug) == URL(string: "http://localhost:8000"))
     }
 }

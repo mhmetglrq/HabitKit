@@ -5,7 +5,9 @@
 	<!-- Sadece sistemin HTTPS'i (URLSession) kullanılıyor; kendi şifrelememiz yok, muaf. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<!-- Release: yerel sunucu adresi ve ATS istisnası yok, sadece arka plan yenilemesi. -->
+	<!-- Release: canlı öneri sunucusu (HTTPS). ATS istisnası yok. -->
+	<key>HabitAPIBaseURL</key>
+	<string>https://habitkit-fastapi-production.up.railway.app</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

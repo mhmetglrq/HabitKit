@@ -16,6 +16,7 @@ final class AppContainer {
     let entitlementService: EntitlementService
     let proStore: StoreKitProStore
     let suggestionService: HabitSuggestionService?
+    let aiConsent: AIConsent
     let viewModelFactory: ViewModelFactory
     let reminderSync: SyncRemindersUseCase
     let deepLinks = DeepLinkInbox()
@@ -74,7 +75,10 @@ final class AppContainer {
         let proEnabled = Self.isProEnabled
         // Pro kapalıyken ürünler yüklenmez, işlem dinlenmez.
         if !inMemory && proEnabled { pro.start() }
-        suggestionService = Self.makeSuggestionService()
+        let consent = Self.makeAIConsent(inMemory: inMemory)
+        aiConsent = consent
+        // İzin kontrolü servisin önünde: izin yoksa sunucuya hiçbir şey gitmez.
+        suggestionService = Self.makeSuggestionService().map { ConsentGatedSuggestionService(base: $0, consent: consent) }
         let backupStore = SwiftDataBackupStore(container: modelContainer)
         // Bellek içi store'da (testler) iCloud'a yazılmaz.
         let folder: @Sendable () -> URL?
@@ -98,6 +102,7 @@ final class AppContainer {
             repository: habitRepository,
             entitlements: entitlementService,
             suggestionService: suggestionService,
+            aiConsent: consent,
             notificationPermission: notifications ?? Self.makeFixedPermission(),
             kilimArchive: kilimArchive,
             settings: settings,
@@ -165,6 +170,14 @@ final class AppContainer {
         return InMemoryOnboardingStore(isCompleted: !show)
     }
 
+    // NEDEN bellek içinde açık? UI testleri ve preview'lar sahte servisle çalışıyor; izin ekranı
+    // "-ui-testing-ask-ai-consent" ile gösterilir.
+    private static func makeAIConsent(inMemory: Bool) -> AIConsent {
+        guard inMemory else { return AIConsent(defaults: .standard) }
+        let ask = ProcessInfo.processInfo.arguments.contains("-ui-testing-ask-ai-consent")
+        return AIConsent(defaults: nil, initial: !ask)
+    }
+
     private static func makeFixedPermission() -> NotificationPermission {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
@@ -207,6 +220,10 @@ final class AppContainer {
         case "empty": return FakeHabitSuggestionService(result: .success([]), delay: .milliseconds(300))
         case "failed": return FakeHabitSuggestionService(result: .failure(.serviceUnavailable), delay: .milliseconds(300))
         case "limit": return FakeHabitSuggestionService(result: .failure(.dailyLimitReached), delay: .milliseconds(300))
+        case "support":
+            let service = FakeHabitSuggestionService(delay: .milliseconds(300))
+            service.supportMessage = FakeHabitSuggestionService.sampleSupportMessage
+            return service
         case "quota":
             let service = FakeHabitSuggestionService(delay: .milliseconds(300))
             service.remainingToday = 3

@@ -22,6 +22,7 @@ final class ViewModelFactory {
     @ObservationIgnored private let repository: HabitRepository
     @ObservationIgnored private let addHabitUseCase: AddHabitUseCase
     @ObservationIgnored private let suggestionService: HabitSuggestionService?
+    @ObservationIgnored private let aiConsent: AIConsentStore
     @ObservationIgnored private let notificationPermission: NotificationPermission
     @ObservationIgnored private let kilimArchive: KilimArchive?
     @ObservationIgnored private let settings: SettingsDependencies?
@@ -29,7 +30,8 @@ final class ViewModelFactory {
     @ObservationIgnored private let now: () -> Date
 
     init(repository: HabitRepository, entitlements: EntitlementService,
-         suggestionService: HabitSuggestionService?, notificationPermission: NotificationPermission,
+         suggestionService: HabitSuggestionService?, aiConsent: AIConsentStore? = nil,
+         notificationPermission: NotificationPermission,
          kilimArchive: KilimArchive? = nil, settings: SettingsDependencies? = nil, onboarding: OnboardingStore? = nil,
          proEnabled: Bool = true, now: @escaping () -> Date = { .now }) {
         self.repository = repository
@@ -40,6 +42,7 @@ final class ViewModelFactory {
         self.notificationPermission = notificationPermission
         self.addHabitUseCase = AddHabitUseCase(repository: repository, entitlements: entitlements, proEnabled: proEnabled)
         self.suggestionService = suggestionService
+        self.aiConsent = aiConsent ?? AIConsent(defaults: nil)
     }
 
     /// Sunucu adresi yapılandırılmamışsa öneri girişleri hiç gösterilmez.
@@ -68,11 +71,16 @@ final class ViewModelFactory {
     func makeSettingsViewModel() -> SettingsViewModel {
         SettingsViewModel(store: settings?.store ?? EmptyBackupStore(), autoBackup: settings?.autoBackup,
                           permission: notificationPermission, isSuggestionsAvailable: isSuggestionsAvailable,
+                          aiConsent: aiConsent,
                           onImported: settings?.onImported ?? {}, now: now)
     }
 
     func makeSuggestionsViewModel() -> SuggestionsViewModel? {
-        suggestionService.map { SuggestionsViewModel(service: $0, addHabitUseCase: addHabitUseCase) }
+        let repository = repository
+        return suggestionService.map {
+            SuggestionsViewModel(service: $0, addHabitUseCase: addHabitUseCase, consent: aiConsent,
+                                 loadHabits: { try await repository.fetchHabits() }, now: now)
+        }
     }
 }
 

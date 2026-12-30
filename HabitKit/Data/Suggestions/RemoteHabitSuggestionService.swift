@@ -6,9 +6,9 @@
 import Foundation
 
 final class RemoteHabitSuggestionService: HabitSuggestionService {
-    // NEDEN 130 sn? Backend yerel bir LLM çalıştırıyor ve 2 dakikaya kadar sürebiliyor;
-    // URLSession'ın 60 sn'lik varsayılanı geçerli yanıtları yarıda keserdi.
-    nonisolated static let timeout: TimeInterval = 130
+    // NEDEN 80 sn? Sunucu OpenAI'a gidip kaynak arıyor; çoğu cevap bir dakikanın altında,
+    // URLSession'ın 60 sn'lik varsayılanı yavaş ama geçerli yanıtları yarıda keserdi.
+    nonisolated static let timeout: TimeInterval = 80
 
     private let baseURL: URL
     private let session: URLSession
@@ -33,7 +33,7 @@ final class RemoteHabitSuggestionService: HabitSuggestionService {
         return URLSession(configuration: configuration)
     }
 
-    func suggestions(count: Int, goal: String?) async throws -> HabitSuggestionBatch {
+    func suggestions(for suggestionRequest: HabitSuggestionRequest) async throws -> HabitSuggestionBatch {
         var request = URLRequest(url: baseURL.appending(path: "api/suggestions"))
         request.httpMethod = "POST"
         request.timeoutInterval = Self.timeout
@@ -42,7 +42,14 @@ final class RemoteHabitSuggestionService: HabitSuggestionService {
         // Sunucu günlük hakkı bu kimliğe göre sayar. Kimlik loglanmaz.
         request.setValue(installID, forHTTPHeaderField: Self.installIDHeader)
         request.httpBody = try JSONEncoder().encode(
-            SuggestionRequestDTO(count: count, goal: Self.normalizedGoal(goal))
+            SuggestionRequestDTO(
+                count: suggestionRequest.count,
+                goal: Self.normalizedGoal(suggestionRequest.goal),
+                language: suggestionRequest.language,
+                habits: suggestionRequest.habits.map {
+                    .init(name: $0.name, completedDays: $0.completedDays, totalDays: $0.totalDays)
+                }
+            )
         )
 
         let data: Data
@@ -72,9 +79,11 @@ final class RemoteHabitSuggestionService: HabitSuggestionService {
 
         do {
             let decoded = try JSONDecoder().decode(SuggestionsResponseDTO.self, from: data)
+            let support = decoded.supportMessage?.trimmingCharacters(in: .whitespacesAndNewlines)
             return HabitSuggestionBatch(
                 suggestions: decoded.suggestions.compactMap { $0.toDomain(symbolValidator: symbolValidator) },
-                remainingToday: Self.remaining(from: http)
+                remainingToday: Self.remaining(from: http),
+                supportMessage: support?.isEmpty == false ? support : nil
             )
         } catch {
             throw HabitSuggestionError.invalidResponse
@@ -86,6 +95,13 @@ final class RemoteHabitSuggestionService: HabitSuggestionService {
         guard let raw = response.value(forHTTPHeaderField: quotaHeader)?.trimmingCharacters(in: .whitespaces),
               let value = Int(raw), value >= 0 else { return nil }
         return value
+    }
+
+    /// Uygulamanın arayüz dili; sunucunun kabul ettiği biçimde değilse "en".
+    nonisolated static func appLanguage(_ bundle: Bundle = .main) -> String {
+        let language = bundle.preferredLocalizations.first ?? "en"
+        let valid = language.wholeMatch(of: /[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*/) != nil
+        return valid ? language : "en"
     }
 
     /// Boş hedef null olarak gider; uzun hedef backend'in 422'sine takılmasın diye kırpılır.

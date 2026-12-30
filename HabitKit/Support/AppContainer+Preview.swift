@@ -22,7 +22,8 @@ extension AppContainer {
     func previewSuggestionsViewModel(service: HabitSuggestionService? = nil) -> SuggestionsViewModel {
         SuggestionsViewModel(
             service: service ?? FakeHabitSuggestionService(delay: .seconds(1)),
-            addHabitUseCase: AddHabitUseCase(repository: habitRepository, entitlements: entitlementService)
+            addHabitUseCase: AddHabitUseCase(repository: habitRepository, entitlements: entitlementService),
+            consent: aiConsent
         )
     }
 }
